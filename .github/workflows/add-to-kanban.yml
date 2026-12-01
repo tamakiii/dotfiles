@@ -1,21 +1,5 @@
 name: Add to Kanban
 
-# Token-shim variant: tamakiii/dotfiles is public, so GitHub's built-in
-# "Accessible from repositories owned by the user" setting on the private
-# tamakiii/meta doesn't apply (access is only granted to private callers).
-# To still consume the central composite action, check the action out via
-# actions/checkout with a fine-grained PAT scoped to Contents:Read on
-# tamakiii/meta only, then reference it locally.
-#
-# Required secret on this repo: META_READ_PAT — a fine-grained PAT issued
-# by tamakiii, resource owner 'tamakiii', repository access limited to
-# 'tamakiii/meta', permissions Contents:Read-only (nothing else). Rotate
-# within the PAT's 1-year lifetime.
-#
-# The 4 private siblings (claudius, home, myfiles, openclaw-workspace) use
-# the simpler shim form without checkout/token. See tamakiii/meta#458 for
-# the rollout history.
-
 on:
   issues:
     types: [opened, reopened, transferred, closed]
@@ -27,18 +11,213 @@ permissions:
 
 jobs:
   add-to-project:
+    if: github.event_name == 'issues' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - name: Check out meta's add-to-kanban action
-        uses: actions/checkout@v5
-        with:
-          repository: tamakiii/meta
-          ref: main
-          token: ${{ secrets.META_READ_PAT }}
-          path: .meta-action
-          sparse-checkout: .github/actions/add-to-kanban
-          sparse-checkout-cone-mode: false
-      - uses: ./.meta-action/.github/actions/add-to-kanban
-        with:
-          projects-token: ${{ secrets.PROJECTS_TOKEN }}
-          project-url: ${{ vars.KANBAN_PROJECT_URL || 'https://github.com/users/tamakiii/projects/5' }}
+      - name: Update Kanban
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.PROJECTS_TOKEN }}
+          PROJECT_URL: ${{ vars.KANBAN_PROJECT_URL || 'https://github.com/users/tamakiii/projects/5' }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          fail() { echo "::error::$1" >&2; exit 1; }
+          if [[ -z $GH_TOKEN ]]; then
+            if [[ $GITHUB_ACTOR == 'dependabot[bot]' ]]; then
+              echo 'Project credentials are unavailable for this Dependabot event.'
+              exit 0
+            fi
+            fail 'PROJECTS_TOKEN is unavailable for this event.'
+          fi
+
+          # A GitHub error can include private content. Retain only the operation name in logs.
+          errors=$(mktemp)
+          trap 'rm -f "$errors"' EXIT
+          api() {
+            local operation=$1 attempt result
+            shift
+            for attempt in 1 2 3; do
+              if result=$(gh "$@" 2>"$errors"); then
+                printf '%s' "$result"
+                return 0
+              fi
+              if [[ $attempt == 3 ]] || ! grep -Eiq 'HTTP (429|5[0-9]{2})|rate limit|timed? ?out|temporary|connection reset|TLS handshake timeout' "$errors"; then
+                fail "$operation failed."
+              fi
+              sleep "$((attempt * 2))"
+            done
+          }
+
+          if [[ $PROJECT_URL =~ ^https://github\.com/(users|orgs)/([a-zA-Z0-9-]+)/projects/([0-9]+)(/views/[0-9]+)?/?$ ]]; then
+            root=user
+            [[ ${BASH_REMATCH[1]} != orgs ]] || root=organization
+            owner=${BASH_REMATCH[2]}
+            number=${BASH_REMATCH[3]}
+          else
+            fail 'Invalid Kanban project URL.'
+          fi
+          project=$(api 'Project lookup' api graphql -f owner="$owner" -F number="$number" -f query="
+            query(\$owner: String!, \$number: Int!) {
+              $root(login: \$owner) {
+                projectV2(number: \$number) {
+                  id
+                  field(name: \"Status\") { ... on ProjectV2SingleSelectField { id options { name id } } }
+                  iteration: field(name: \"Iteration\") {
+                    ... on ProjectV2IterationField { id configuration { iterations { id startDate duration } } }
+                  }
+                }
+              }
+            }" --jq ".data.$root.projectV2")
+          project_id=$(jq -er '.id' <<< "$project") || fail 'Kanban project unavailable.'
+          status_id=$(jq -er '.field.id' <<< "$project") || fail 'Status field unavailable.'
+          iteration_id=$(jq -er '.iteration.id' <<< "$project") || fail 'Iteration field unavailable.'
+          option() { jq -r --arg name "$1" '.field.options[] | select(.name == $name) | .id' <<< "$project"; }
+          in_progress=$(option 'In Progress')
+          done_id=$(option Done)
+          [[ -n $in_progress && -n $done_id ]] || fail 'Expected Status options are unavailable.'
+          backlog=$(option Backlog)
+          waiting=$(option Waiting)
+          current=$(jq -r --arg today "$(date -u +%F)" '
+            first(.iteration.configuration.iterations[] |
+              select(.startDate <= $today and $today < (
+                ((.startDate | strptime("%Y-%m-%d") | mktime) + .duration * 86400) | strftime("%Y-%m-%d")))).id // empty
+          ' <<< "$project")
+
+          content=$(jq -er '.pull_request.node_id // .issue.node_id' "$GITHUB_EVENT_PATH")
+          item=$(api 'Add project item' api graphql -f project="$project_id" -f content="$content" -f query='
+            mutation($project: ID!, $content: ID!) {
+              addProjectV2ItemById(input: {projectId: $project, contentId: $content}) { item { id } }
+            }' --jq '.data.addProjectV2ItemById.item.id')
+          [[ -n $item && $item != null ]] || fail 'Project item unavailable.'
+          set_status() {
+            api 'Set status' project item-edit --id "$1" --project-id "$project_id" \
+              --field-id "$status_id" --single-select-option-id "$2" >/dev/null
+          }
+          set_iteration() {
+            [[ -n $current ]] || return 0
+            api 'Set iteration' api graphql -f project="$project_id" -f item="$1" -f field="$iteration_id" -f iter="$current" -f query='
+              mutation($project: ID!, $item: ID!, $field: ID!, $iter: String!) {
+                updateProjectV2ItemFieldValue(input: {projectId: $project, itemId: $item, fieldId: $field, value: {iterationId: $iter}}) { clientMutationId }
+              }' >/dev/null
+          }
+
+          event=$(jq -er '.action' "$GITHUB_EVENT_PATH")
+          if [[ $event == closed ]]; then
+            set_status "$item" "$done_id"
+            set_iteration "$item"
+          elif [[ $GITHUB_EVENT_NAME == issues ]]; then
+            if [[ -n $backlog ]]; then set_status "$item" "$backlog"; fi
+          else
+            set_status "$item" "$in_progress"
+            set_iteration "$item"
+          fi
+          [[ $GITHUB_EVENT_NAME == pull_request ]] || exit 0
+          if [[ $event == closed ]]; then
+            [[ -n $waiting ]] && jq -e '.pull_request.merged == true' "$GITHUB_EVENT_PATH" >/dev/null || exit 0
+          fi
+
+          references=$(python3 - "$event" <<'PYTHON'
+          import json
+          import os
+          import re
+          import sys
+
+          with open(os.environ["GITHUB_EVENT_PATH"]) as payload:
+              body = json.load(payload)["pull_request"]["body"] or ""
+          merged = sys.argv[1] == "closed"
+          directive = re.compile(
+              r"(?:(related[ \t]+to|close[ds]?|fix(?:es|ed)?|resolve[ds]?)[ \t]+)?"
+              r"tamakiii/meta#([1-9][0-9]*)\.?[ \t]*", re.I | re.ASCII,
+          )
+
+          # Only whole, unindented directive paragraphs are actionable. In particular,
+          # a list or quote marker makes its entire paragraph (and lazy continuation) inert.
+          routes = {}
+          def route_paragraph(lines):
+              matches = [directive.fullmatch(line) for line in lines]
+              if not all(matches):
+                  return
+              for match in matches:
+                  keyword, number = match.groups()
+                  if not merged:
+                      routes[number] = "open"
+                  elif keyword and routes.get(number) != "close":
+                      routes[number] = "waiting" if keyword.lower().startswith("related") else "close"
+
+          # A blank line can occur inside code or HTML. Only resume after an unambiguous
+          # column-zero fence or standalone HTML comment. Other opaque containers end
+          # directive scanning; the event's own project update has already happened.
+          paragraph = []
+          fence = ""
+          comment = False
+          for line in body.replace("\r\n", "\n").split("\n") + [""]:
+              if fence:
+                  if re.fullmatch(fence[0] + "{" + str(len(fence)) + ",}[ \t]*", line):
+                      fence = ""
+                  elif re.fullmatch(" {1,3}" + fence[0] + "{" + str(len(fence)) + ",}[ \t]*", line):
+                      break
+                  continue
+              if comment:
+                  if "-->" in line:
+                      if line.partition("-->")[2].strip():
+                          break
+                      comment = False
+                  continue
+              opening = re.fullmatch(r"(`{3,}|~{3,})(?:[ \t]*[a-zA-Z0-9_+-]+)?[ \t]*", line)
+              if opening:
+                  route_paragraph(paragraph)
+                  paragraph = []
+                  fence = opening[1]
+              elif line.startswith("<!--") and ("-->" not in line or not line.partition("-->")[2].strip()):
+                  route_paragraph(paragraph)
+                  paragraph = []
+                  comment = "-->" not in line
+              elif re.search(r"`{3,}|~{3,}|<|\$\$", line):
+                  break
+              elif not line.strip(" \t"):
+                  route_paragraph(paragraph)
+                  paragraph = []
+              else:
+                  paragraph.append(line)
+          for number, route in routes.items():
+              print(number, route)
+          PYTHON
+          )
+          while read -r id route; do
+            [[ -n $id ]] || continue
+            if ! issue=$(api 'Linked issue lookup' api graphql -F issue="$id" -f query='
+              query($issue: Int!) {
+                repository(owner: "tamakiii", name: "meta") {
+                  issueOrPullRequest(number: $issue) {
+                    __typename
+                    ... on Issue { state subIssues(first: 1) { totalCount }
+                      projectItems(first: 100) { nodes { id project { id } } pageInfo { hasNextPage } }
+                    }
+                  }
+                }
+              }' --jq '.data.repository.issueOrPullRequest' 2>/dev/null); then
+              echo '::warning::Skipped a linked issue whose metadata was unavailable.'
+              continue
+            fi
+            jq -e '.__typename == "Issue" and .state == "OPEN"' <<< "$issue" >/dev/null || continue
+            linked=$(jq -r --arg project "$project_id" '.projectItems.nodes[] | select(.project.id == $project) | .id' <<< "$issue")
+            if [[ -z $linked ]]; then
+              if jq -e '.projectItems.pageInfo.hasNextPage' <<< "$issue" >/dev/null; then
+                echo '::warning::Skipped an issue whose project membership was incomplete.'
+              fi
+              continue
+            fi
+            if [[ $event == closed ]]; then
+              jq -e '.subIssues.totalCount == 0' <<< "$issue" >/dev/null || continue
+              if [[ $route == close ]]; then
+                api 'Close linked issue' issue close "$id" --repo tamakiii/meta >/dev/null
+              else
+                set_status "$linked" "$waiting"
+              fi
+            else
+              set_status "$linked" "$in_progress"
+              set_iteration "$linked"
+            fi
+          done <<< "$references"
