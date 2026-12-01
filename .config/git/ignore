@@ -2,5 +2,11 @@
 /.codex
 nohup.out
 *.local.json
+# A file named *.local, or a dot-directory named .*.local/ such as .claude.local/,
+# holds one machine's settings and is ignored everywhere.
+# A directory named <host>.local/ or .local/ is not ignored: tamakiii/home and
+# tamakiii/myfiles track per-host configuration and scripts in such directories,
+# and a global ignore would hide every new file added there.
 *.local
-*.local/
+!*.local/
+.*.local/
