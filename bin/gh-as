@@ -17,12 +17,45 @@ set -euo pipefail
 
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/gh-as/config.json"
 
+# Print the path to run the tool $1 by: the first one on PATH that the
+# optional test $2 does not skip. A mise shim picks its tool from the mise
+# config of the current directory, and refuses to run when that config is not
+# trusted, as in a fresh clone of this repository, whose .config/mise/config.toml
+# mise reads as a project config. gh-as runs the tools the global config pins,
+# wherever it is called from, so it asks mise from $HOME which binary a shim
+# stands for, and runs that binary.
+find_tool() {
+  local name="$1" skip="${2:-}" p real
+  for p in $(type -ap "$name"); do
+    real="$(readlink -f "$p")"
+    if [[ -n "$skip" ]] && "$skip" "$real"; then
+      continue
+    fi
+    if [[ "${real##*/}" == mise ]]; then
+      (cd "$HOME" && "$real" which "$name")
+      return
+    fi
+    printf '%s\n' "$p"
+    return 0
+  done
+  return 1
+}
+
+JQ=$(find_tool jq) || {
+  echo "gh-as: jq is not on PATH, or mise cannot say which jq its shim runs" >&2
+  exit 1
+}
+
+list_identities() {
+  echo "Available identities:" >&2
+  "$JQ" -r '.apps | keys[]' "$CONFIG" | sed 's/^/  /' >&2
+}
+
 if [[ $# -lt 1 ]]; then
   echo "Usage: gh-as <identity> [gh args...]" >&2
   echo "" >&2
   if [[ -f "$CONFIG" ]]; then
-    echo "Available identities:" >&2
-    jq -r '.apps | keys[]' "$CONFIG" | sed 's/^/  /' >&2
+    list_identities
   fi
   exit 1
 fi
@@ -35,15 +68,18 @@ if [[ ! -f "$CONFIG" ]]; then
   exit 1
 fi
 
-app_config=$(jq -e --arg name "$IDENTITY" '.apps[$name] // empty' "$CONFIG" 2>/dev/null) || {
-  echo "gh-as: unknown identity: $IDENTITY" >&2
-  echo "Available identities:" >&2
-  jq -r '.apps | keys[]' "$CONFIG" | sed 's/^/  /' >&2
+app_config=$("$JQ" -c --arg name "$IDENTITY" '.apps[$name] // empty' "$CONFIG") || {
+  echo "gh-as: $JQ cannot read $CONFIG" >&2
   exit 1
 }
+if [[ -z "$app_config" ]]; then
+  echo "gh-as: unknown identity: $IDENTITY" >&2
+  list_identities
+  exit 1
+fi
 
-auth_type=$(echo "$app_config" | jq -r '.type // "app"')
-backend=$(echo "$app_config" | jq -r '.backend')
+auth_type=$(echo "$app_config" | "$JQ" -r '.type // "app"')
+backend=$(echo "$app_config" | "$JQ" -r '.backend')
 
 die() {
   echo "gh-as: $IDENTITY: $*" >&2
@@ -92,15 +128,17 @@ case "$auth_type" in
   passthrough)
     ;;
   pat)
-    read_secret token "$(echo "$app_config" | jq -r '.token')"
+    read_secret token "$(echo "$app_config" | "$JQ" -r '.token')"
     export GH_TOKEN="$token"
     ;;
   app)
-    app_id_ref=$(echo "$app_config" | jq -r '."app-id"')
+    app_id_ref=$(echo "$app_config" | "$JQ" -r '."app-id"')
     read_secret app_id "$app_id_ref"
-    read_secret installation_id "$(echo "$app_config" | jq -r '."installation-id"')"
-    read_secret private_key "$(echo "$app_config" | jq -r '."private-key"')"
-    token=$("${HOME}/.local/bin/gh-app-token" \
+    read_secret installation_id "$(echo "$app_config" | "$JQ" -r '."installation-id"')"
+    read_secret private_key "$(echo "$app_config" | "$JQ" -r '."private-key"')"
+    # From $HOME, so that its jq is the one the global mise config pins
+    # (see find_tool).
+    token=$(cd "$HOME" && "${HOME}/.local/bin/gh-app-token" \
       "$app_id" \
       "$installation_id" \
       <(printf '%s\n' "$private_key")) \
@@ -114,22 +152,22 @@ case "$auth_type" in
     ;;
 esac
 
-# Find the real gh binary, excluding wrappers
+# Find the real gh binary, excluding wrappers.
 SELF_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
-for p in $(type -ap gh); do
-  real="$(readlink -f "$p")"
-  # Skip the gh wrapper that lives alongside gh-as
-  [[ "$(dirname "$real")" == "$SELF_DIR" ]] && continue
-  # Skip other shell-script wrappers that chain back into gh-as
+is_wrapper() {
+  local real="$1"
+  # The gh wrapper that lives alongside gh-as.
+  [[ "$(dirname "$real")" == "$SELF_DIR" ]] && return 0
+  # Other shell-script wrappers that chain back into gh-as
   # (e.g. ~/.myfiles/.claude/bin/gh → `exec gh-as tamakiii-claude "$@"`).
   # Without this, the PATH walk finds a wrapper before the real gh and
   # re-exec loops infinitely.
-  if [[ -f "$real" ]] \
-     && head -c 2 "$real" 2>/dev/null | grep -q '^#!' \
-     && head -n 5 "$real" 2>/dev/null | grep -q 'gh-as'; then
-    continue
-  fi
-  exec "$p" "$@"
-done
-echo "gh: not found" >&2
-exit 1
+  [[ -f "$real" ]] \
+    && head -c 2 "$real" 2>/dev/null | grep -q '^#!' \
+    && head -n 5 "$real" 2>/dev/null | grep -q 'gh-as'
+}
+GH=$(find_tool gh is_wrapper) || {
+  echo "gh: not found" >&2
+  exit 1
+}
+exec "$GH" "$@"
