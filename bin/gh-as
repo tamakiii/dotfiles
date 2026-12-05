@@ -25,6 +25,8 @@ find_tool() {
       continue
     fi
     if [[ "${real##*/}" == mise ]]; then
+      # A mise shim refuses to run in a directory whose mise config is not
+      # trusted, such as a clone of this repository.
       (cd "$HOME" && "$real" which "$name")
       return
     fi
@@ -129,6 +131,7 @@ case "$auth_type" in
     read_secret app_id "$app_id_ref"
     read_secret installation_id "$(echo "$app_config" | "$JQ" -r '."installation-id"')"
     read_secret private_key "$(echo "$app_config" | "$JQ" -r '."private-key"')"
+    # gh-app-token calls jq, which may be a mise shim (see find_tool).
     token=$(cd "$HOME" && "${HOME}/.local/bin/gh-app-token" \
       "$app_id" \
       "$installation_id" \
