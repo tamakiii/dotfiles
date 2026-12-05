@@ -32,6 +32,7 @@ install: setup \
 	~/.config/gitmux \
 	~/.config/git \
 	~/.config/mise \
+	~/.local/share/gh/extensions/gh-actions-lock \
 	~/.local/bin/tmux-window-name \
 	~/.local/bin/tmux-pane-label \
 	~/.local/bin/tmux-rename-sessions \
@@ -62,6 +63,7 @@ uninstall: uninstall-os uninstall-myfiles
 	rm -f ~/.local/bin/tmux-rename-sessions
 	rm -f ~/.local/bin/tmux-pane-label
 	rm -f ~/.local/bin/tmux-window-name
+	rm -f ~/.local/share/gh/extensions/gh-actions-lock
 	rm -rf ~/.config/mise
 	rm -rf ~/.config/git
 	rm -rf ~/.config/gitmux
@@ -91,7 +93,8 @@ LINKS := \
 	~/.local/bin/tmux-claude-status ~/.local/bin/tmux-claude-launch \
 	~/.local/bin/tmux-claude-send ~/.local/bin/tmux-editor \
 	~/.local/bin/gh-app-token ~/.local/bin/gh \
-	~/.local/bin/gh-as ~/.local/bin/gh-apps ~/.local/bin/gh-webhooks
+	~/.local/bin/gh-as ~/.local/bin/gh-apps ~/.local/bin/gh-webhooks \
+	~/.local/share/gh/extensions/gh-actions-lock
 
 check: check-myfiles check-os
 	@for link in $(LINKS); do \
@@ -139,6 +142,12 @@ check-os:
 	ln -sfnv $(abspath $|) $@
 
 ~/.config/mise: | .config/mise
+	ln -sfnv $(abspath $|) $@
+
+~/.local/share/gh/extensions:
+	mkdir -p $@
+
+~/.local/share/gh/extensions/gh-actions-lock: ~/.local/share/gh/extensions | gh/extensions/gh-actions-lock
 	ln -sfnv $(abspath $|) $@
 
 ~/.local/bin/tmux-window-name: | bin/tmux-window-name
