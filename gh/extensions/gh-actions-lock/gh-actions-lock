@@ -2,20 +2,34 @@
 # gh runs this as the extension `gh actions-lock`. Run it as
 # `gh-as <identity> actions-lock`, which hands it that identity's GH_TOKEN.
 #
+# GH_TOKEN is the only credential it lets through: the tool and mise each
+# fall back to gh's stored login, which on the owner's machines is the human
+# tamakiii's, so every path that would reach it is given GH_TOKEN instead.
+#
 # The binary is the one mise.toml beside this file pins, checked against
 # mise.lock there. mise resolves it from this directory, whatever the caller's
-# directory holds, and keeps it in a data directory of its own, so no
-# gh-actions-lock command or shim is on PATH.
+# directory holds, and keeps it, its state and its cache in a data directory
+# of its own, so no gh-actions-lock command or shim is on PATH and nothing
+# lands in the machine's shared mise state.
 set -eu
 
-# Without GH_TOKEN the binary would use gh's stored login.
 if [ -z "${GH_TOKEN:-}" ]; then
   echo "gh actions-lock: GH_TOKEN is not set; run it as gh-as <identity> actions-lock" >&2
   exit 1
 fi
 
+# The tool reads public github.com actions with this token when the target
+# host is *.ghe.com; unset, it reads gh's stored github.com login.
+export GH_ACTIONS_LOCK_GITHUB_COM_TOKEN="$GH_TOKEN"
+# mise calls the GitHub API with this token; unset, it reads gh's hosts.yml.
+export MISE_GITHUB_TOKEN="$GH_TOKEN"
+export MISE_GITHUB_GH_CLI_TOKENS=false
+
 dir=$(dirname "$(readlink -f "$0")")
-export MISE_DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gh-actions-lock/mise"
+root="${XDG_DATA_HOME:-$HOME/.local/share}/gh-actions-lock"
+export MISE_DATA_DIR="$root/mise"
+export MISE_STATE_DIR="$root/mise-state"
+export MISE_CACHE_DIR="$root/mise-cache"
 export MISE_GLOBAL_CONFIG_FILE="$dir/mise.toml"
 export MISE_CEILING_PATHS="$dir"
 export MISE_TRUSTED_CONFIG_PATHS="$dir"

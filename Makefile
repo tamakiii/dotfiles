@@ -10,8 +10,9 @@ else
   OS := linux
 endif
 
-# gh's extension directory: $XDG_DATA_HOME/gh/extensions, as gh reads it.
-GH_EXTENSIONS := $(or $(XDG_DATA_HOME),~/.local/share)/gh/extensions
+# gh's extension directory, as gh reads it: $GH_DATA_DIR/extensions, else
+# $XDG_DATA_HOME/gh/extensions, else ~/.local/share/gh/extensions.
+GH_EXTENSIONS := $(or $(GH_DATA_DIR),$(or $(XDG_DATA_HOME),~/.local/share)/gh)/extensions
 
 help:
 	@cat $(firstword $(MAKEFILE_LIST))
