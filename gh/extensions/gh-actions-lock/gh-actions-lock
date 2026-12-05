@@ -1,7 +1,27 @@
 #!/bin/sh
-# gh runs this as the extension `gh actions-lock`, so `gh-as <identity>
-# actions-lock` reaches the binary with that identity's GH_TOKEN. The binary
-# is the one .config/mise/config.toml pins; mise installs it, and its shim
-# picks the version. Run bare, without GH_TOKEN, the binary falls back to
-# gh's stored login instead.
-exec "${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims/gh-actions-lock" "$@"
+# gh runs this as the extension `gh actions-lock`. Run it as
+# `gh-as <identity> actions-lock`, which hands it that identity's GH_TOKEN.
+#
+# The binary is the one mise.toml beside this file pins, checked against
+# mise.lock there. mise resolves it from this directory, whatever the caller's
+# directory holds, and keeps it in a data directory of its own, so no
+# gh-actions-lock command or shim is on PATH.
+set -eu
+
+# Without GH_TOKEN the binary would use gh's stored login.
+if [ -z "${GH_TOKEN:-}" ]; then
+  echo "gh actions-lock: GH_TOKEN is not set; run it as gh-as <identity> actions-lock" >&2
+  exit 1
+fi
+
+dir=$(dirname "$(readlink -f "$0")")
+export MISE_DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gh-actions-lock/mise"
+export MISE_GLOBAL_CONFIG_FILE="$dir/mise.toml"
+export MISE_CEILING_PATHS="$dir"
+export MISE_TRUSTED_CONFIG_PATHS="$dir"
+export MISE_LOCKED=1
+
+tool=github:github/gh-actions-lock
+mise -C "$dir" install --quiet "$tool" >&2
+bin=$(mise -C "$dir" where "$tool")
+exec "$bin/gh-actions-lock" "$@"

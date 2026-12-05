@@ -10,6 +10,9 @@ else
   OS := linux
 endif
 
+# gh's extension directory: $XDG_DATA_HOME/gh/extensions, as gh reads it.
+GH_EXTENSIONS := $(or $(XDG_DATA_HOME),~/.local/share)/gh/extensions
+
 help:
 	@cat $(firstword $(MAKEFILE_LIST))
 
@@ -32,7 +35,7 @@ install: setup \
 	~/.config/gitmux \
 	~/.config/git \
 	~/.config/mise \
-	~/.local/share/gh/extensions/gh-actions-lock \
+	$(GH_EXTENSIONS)/gh-actions-lock \
 	~/.local/bin/tmux-window-name \
 	~/.local/bin/tmux-pane-label \
 	~/.local/bin/tmux-rename-sessions \
@@ -63,7 +66,7 @@ uninstall: uninstall-os uninstall-myfiles
 	rm -f ~/.local/bin/tmux-rename-sessions
 	rm -f ~/.local/bin/tmux-pane-label
 	rm -f ~/.local/bin/tmux-window-name
-	rm -f ~/.local/share/gh/extensions/gh-actions-lock
+	rm -f $(GH_EXTENSIONS)/gh-actions-lock
 	rm -rf ~/.config/mise
 	rm -rf ~/.config/git
 	rm -rf ~/.config/gitmux
@@ -94,7 +97,7 @@ LINKS := \
 	~/.local/bin/tmux-claude-send ~/.local/bin/tmux-editor \
 	~/.local/bin/gh-app-token ~/.local/bin/gh \
 	~/.local/bin/gh-as ~/.local/bin/gh-apps ~/.local/bin/gh-webhooks \
-	~/.local/share/gh/extensions/gh-actions-lock
+	$(GH_EXTENSIONS)/gh-actions-lock
 
 check: check-myfiles check-os
 	@for link in $(LINKS); do \
@@ -144,11 +147,11 @@ check-os:
 ~/.config/mise: | .config/mise
 	ln -sfnv $(abspath $|) $@
 
-~/.local/share/gh/extensions:
+$(GH_EXTENSIONS):
 	mkdir -p $@
 
-~/.local/share/gh/extensions/gh-actions-lock: ~/.local/share/gh/extensions | gh/extensions/gh-actions-lock
-	ln -sfnv $(abspath $|) $@
+$(GH_EXTENSIONS)/gh-actions-lock: | $(GH_EXTENSIONS) gh/extensions/gh-actions-lock
+	ln -sfnv $(abspath gh/extensions/gh-actions-lock) $@
 
 ~/.local/bin/tmux-window-name: | bin/tmux-window-name
 	ln -sfnv $(abspath $|) $@
