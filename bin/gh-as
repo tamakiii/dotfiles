@@ -25,8 +25,8 @@ find_tool() {
       continue
     fi
     if [[ "${real##*/}" == mise ]]; then
-      # A mise shim refuses to run in a directory whose mise config is not
-      # trusted, such as a clone of this repository.
+      # mise, shims included, refuses to run in a directory whose mise config
+      # is not trusted, such as a clone of this repository.
       (cd "$HOME" && "$real" which "$name")
       return
     fi
