@@ -1,7 +1,7 @@
 .PHONY: help setup teardown
 .PHONY: install install-myfiles install-os 
 .PHONY: uninstall uninstall-os uninstall-myfiles
-.PHONY: check check-myfiles check-os
+.PHONY: check check-myfiles check-os check-gh-extension
 
 UNAME := $(shell uname -s)
 ifeq ($(UNAME),Darwin)
@@ -9,6 +9,10 @@ ifeq ($(UNAME),Darwin)
 else
   OS := linux
 endif
+
+# gh's extension directory, as gh reads it: $GH_DATA_DIR/extensions, else
+# $XDG_DATA_HOME/gh/extensions, else ~/.local/share/gh/extensions.
+GH_EXTENSIONS := $(or $(GH_DATA_DIR),$(or $(XDG_DATA_HOME),$(HOME)/.local/share)/gh)/extensions
 
 help:
 	@cat $(firstword $(MAKEFILE_LIST))
@@ -32,6 +36,7 @@ install: setup \
 	~/.config/gitmux \
 	~/.config/git \
 	~/.config/mise \
+	$(GH_EXTENSIONS)/gh-actions-lock \
 	~/.local/bin/tmux-window-name \
 	~/.local/bin/tmux-pane-label \
 	~/.local/bin/tmux-rename-sessions \
@@ -62,6 +67,7 @@ uninstall: uninstall-os uninstall-myfiles
 	rm -f ~/.local/bin/tmux-rename-sessions
 	rm -f ~/.local/bin/tmux-pane-label
 	rm -f ~/.local/bin/tmux-window-name
+	rm -f $(GH_EXTENSIONS)/gh-actions-lock
 	rm -rf ~/.config/mise
 	rm -rf ~/.config/git
 	rm -rf ~/.config/gitmux
@@ -91,9 +97,10 @@ LINKS := \
 	~/.local/bin/tmux-claude-status ~/.local/bin/tmux-claude-launch \
 	~/.local/bin/tmux-claude-send ~/.local/bin/tmux-editor \
 	~/.local/bin/gh-app-token ~/.local/bin/gh \
-	~/.local/bin/gh-as ~/.local/bin/gh-apps ~/.local/bin/gh-webhooks
+	~/.local/bin/gh-as ~/.local/bin/gh-apps ~/.local/bin/gh-webhooks \
+	$(GH_EXTENSIONS)/gh-actions-lock
 
-check: check-myfiles check-os
+check: check-myfiles check-os check-gh-extension
 	@for link in $(LINKS); do \
 		test -e "$$link" || { echo "BROKEN: $$link"; exit 1; }; \
 	done; \
@@ -140,6 +147,25 @@ check-os:
 
 ~/.config/mise: | .config/mise
 	ln -sfnv $(abspath $|) $@
+
+$(GH_EXTENSIONS):
+	mkdir -p $@
+
+$(GH_EXTENSIONS)/gh-actions-lock: | check-gh-extension $(GH_EXTENSIONS) gh/extensions/gh-actions-lock
+	ln -sfnv $(abspath gh/extensions/gh-actions-lock) $@
+
+# Anything at the extension's path other than the link to this repository,
+# such as a directory left by `gh extension install github/gh-actions-lock`,
+# would run the upstream binary without the wrapper. Stop and say so; a
+# person removes it.
+check-gh-extension:
+	@path='$(GH_EXTENSIONS)/gh-actions-lock'; \
+	want='$(abspath gh/extensions/gh-actions-lock)'; \
+	if { [ -e "$$path" ] || [ -L "$$path" ]; } && [ "$$(readlink "$$path")" != "$$want" ]; then \
+		echo "$$path is not the link to $$want." >&2; \
+		echo "It may be left by 'gh extension install'. Remove it with 'gh extension remove actions-lock', or delete it, then run make again." >&2; \
+		exit 1; \
+	fi
 
 ~/.local/bin/tmux-window-name: | bin/tmux-window-name
 	ln -sfnv $(abspath $|) $@
