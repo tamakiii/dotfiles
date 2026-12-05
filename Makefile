@@ -1,7 +1,7 @@
 .PHONY: help setup teardown
 .PHONY: install install-myfiles install-os 
 .PHONY: uninstall uninstall-os uninstall-myfiles
-.PHONY: check check-myfiles check-os
+.PHONY: check check-myfiles check-os check-gh-extension
 
 UNAME := $(shell uname -s)
 ifeq ($(UNAME),Darwin)
@@ -12,7 +12,7 @@ endif
 
 # gh's extension directory, as gh reads it: $GH_DATA_DIR/extensions, else
 # $XDG_DATA_HOME/gh/extensions, else ~/.local/share/gh/extensions.
-GH_EXTENSIONS := $(or $(GH_DATA_DIR),$(or $(XDG_DATA_HOME),~/.local/share)/gh)/extensions
+GH_EXTENSIONS := $(or $(GH_DATA_DIR),$(or $(XDG_DATA_HOME),$(HOME)/.local/share)/gh)/extensions
 
 help:
 	@cat $(firstword $(MAKEFILE_LIST))
@@ -100,7 +100,7 @@ LINKS := \
 	~/.local/bin/gh-as ~/.local/bin/gh-apps ~/.local/bin/gh-webhooks \
 	$(GH_EXTENSIONS)/gh-actions-lock
 
-check: check-myfiles check-os
+check: check-myfiles check-os check-gh-extension
 	@for link in $(LINKS); do \
 		test -e "$$link" || { echo "BROKEN: $$link"; exit 1; }; \
 	done; \
@@ -151,8 +151,21 @@ check-os:
 $(GH_EXTENSIONS):
 	mkdir -p $@
 
-$(GH_EXTENSIONS)/gh-actions-lock: | $(GH_EXTENSIONS) gh/extensions/gh-actions-lock
+$(GH_EXTENSIONS)/gh-actions-lock: | check-gh-extension $(GH_EXTENSIONS) gh/extensions/gh-actions-lock
 	ln -sfnv $(abspath gh/extensions/gh-actions-lock) $@
+
+# Anything at the extension's path other than the link to this repository,
+# such as a directory left by `gh extension install github/gh-actions-lock`,
+# would run the upstream binary without the wrapper. Stop and say so; a
+# person removes it.
+check-gh-extension:
+	@path='$(GH_EXTENSIONS)/gh-actions-lock'; \
+	want='$(abspath gh/extensions/gh-actions-lock)'; \
+	if { [ -e "$$path" ] || [ -L "$$path" ]; } && [ "$$(readlink "$$path")" != "$$want" ]; then \
+		echo "$$path is not the link to $$want." >&2; \
+		echo "It may be left by 'gh extension install'. Remove it with 'gh extension remove actions-lock', or delete it, then run make again." >&2; \
+		exit 1; \
+	fi
 
 ~/.local/bin/tmux-window-name: | bin/tmux-window-name
 	ln -sfnv $(abspath $|) $@

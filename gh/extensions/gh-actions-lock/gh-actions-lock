@@ -4,7 +4,10 @@
 #
 # GH_TOKEN is the only credential it lets through: the tool and mise each
 # fall back to gh's stored login, which on the owner's machines is the human
-# tamakiii's, so every path that would reach it is given GH_TOKEN instead.
+# tamakiii's, so every path that would reach it is given GH_TOKEN instead,
+# and gh's stored logins are hidden from the tool. GH_TOKEN is taken to be a
+# github.com token, as gh-as hands out; it is also sent to api.github.com for
+# public actions when the target host is *.ghe.com.
 #
 # The binary is the one mise.toml beside this file pins, checked against
 # mise.lock there. mise resolves it from this directory, whatever the caller's
@@ -27,6 +30,14 @@ export MISE_GITHUB_GH_CLI_TOKENS=false
 
 dir=$(dirname "$(readlink -f "$0")")
 root="${XDG_DATA_HOME:-$HOME/.local/share}/gh-actions-lock"
+
+# For a host other than github.com and *.ghe.com, the tool ignores GH_TOKEN
+# and reads that host's stored login from gh's hosts.yml, or runs
+# `$GH_PATH auth token`. An empty gh config and no gh leave it none.
+mkdir -p "$root/gh-config"
+export GH_CONFIG_DIR="$root/gh-config"
+export GH_PATH=false
+
 export MISE_DATA_DIR="$root/mise"
 export MISE_STATE_DIR="$root/mise-state"
 export MISE_CACHE_DIR="$root/mise-cache"
