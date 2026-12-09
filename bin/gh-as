@@ -133,18 +133,22 @@ case "$auth_type" in
     read_secret private_key "$(echo "$app_config" | "$JQ" -r '."private-key"')"
     # gh-app-token's stderr goes to a file, not into $token with 2>&1: a line
     # it printed on success would end up in GH_TOKEN.
-    token_err=$(mktemp) || die "cannot make a temporary file for gh-app-token's errors"
+    # macOS's /usr/bin/mktemp ignores $TMPDIR without a template.
+    token_err=$(mktemp "${TMPDIR:-/tmp}/gh-as.XXXXXXXX") \
+      || die "cannot make a temporary file for gh-app-token's errors"
+    trap 'rm -f "$token_err"' EXIT
     # gh-app-token calls jq, which may be a mise shim (see find_tool).
     token=$(cd "$HOME" && "${HOME}/.local/bin/gh-app-token" \
       "$app_id" \
       "$installation_id" \
       <(printf '%s\n' "$private_key") \
       2>"$token_err") || {
-      reason=$(awk 'NR > 1 { printf "; " } { printf "%s", $0 }' "$token_err")
-      rm -f "$token_err"
+      reason=$(awk 'NR > 1 { printf "; " } { printf "%s", $0 }' "$token_err") || reason=""
       die "gh-app-token failed for the app in $app_id_ref: ${reason:-it gave no reason}"
     }
+    # The exec of gh below does not run the EXIT trap.
     rm -f "$token_err"
+    trap - EXIT
     [[ -n "$token" ]] || die "gh-app-token returned an empty token for the app in $app_id_ref"
     export GH_TOKEN="$token"
     ;;
