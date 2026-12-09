@@ -66,10 +66,17 @@ jwt="${unsigned}.${signature}"
 # macOS's /usr/bin/mktemp ignores $TMPDIR without a template.
 curl_err=$(mktemp "${TMPDIR:-/tmp}/gh-app-token.XXXXXXXX") || fail "cannot make a temporary file for curl's error"
 trap 'rm -f "$curl_err"' EXIT
-# bash 5.2 may skip the EXIT trap when an untrapped SIGHUP ends it.
-trap 'exit 129' HUP
-trap 'exit 130' INT
-trap 'exit 143' TERM
+# On a signal, remove the file, then die of that same signal: a calling bash
+# goes on with its loop after Ctrl-C unless the child died of SIGINT. The EXIT
+# trap alone is not enough, since bash 5.2 may skip it on an untrapped SIGHUP.
+on_signal() {
+  rm -f "$curl_err"
+  trap - "$1" EXIT
+  kill -s "$1" "$$"
+}
+trap 'on_signal HUP' HUP
+trap 'on_signal INT' INT
+trap 'on_signal TERM' TERM
 
 # The response body is never printed: on success it holds the token. It goes
 # to jq through a pipe, because bash 3.2 writes a here-string to a file.
