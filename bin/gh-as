@@ -137,6 +137,10 @@ case "$auth_type" in
     token_err=$(mktemp "${TMPDIR:-/tmp}/gh-as.XXXXXXXX") \
       || die "cannot make a temporary file for gh-app-token's errors"
     trap 'rm -f "$token_err"' EXIT
+    # bash 5.2 may skip the EXIT trap when an untrapped SIGHUP ends it.
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     # gh-app-token calls jq, which may be a mise shim (see find_tool).
     token=$(cd "$HOME" && "${HOME}/.local/bin/gh-app-token" \
       "$app_id" \
@@ -148,7 +152,7 @@ case "$auth_type" in
     }
     # The exec of gh below does not run the EXIT trap.
     rm -f "$token_err"
-    trap - EXIT
+    trap - EXIT HUP INT TERM
     [[ -n "$token" ]] || die "gh-app-token returned an empty token for the app in $app_id_ref"
     export GH_TOKEN="$token"
     ;;

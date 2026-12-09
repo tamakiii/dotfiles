@@ -13,9 +13,9 @@ set -euo pipefail
 #
 # Output: a short-lived installation token (expires ~1h) on stdout. On a
 # failure, a non-zero exit, with the reason on stderr in a line that starts
-# with "gh-app-token:". openssl's own lines may come before it. The usage
-# line and a message of bash's own stand in its place where the script
-# stops before it can say why.
+# with "gh-app-token:". Lines of jq, openssl or mktemp may come before it.
+# The usage line and a message of bash's own stand in its place where the
+# script stops before it can say why.
 #
 # Example:
 #   gh-app-token "$(pass show tamakiii/github.com/tamakiii-claude/app-id)" \
@@ -35,6 +35,10 @@ fail() {
   echo "gh-app-token: $*" >&2
   exit 1
 }
+
+# Checked before the request, so that a jq that cannot run, such as a mise
+# shim that fails, is not later taken for a response jq cannot read.
+jq -n 'empty' || fail "cannot run jq, which reads GitHub's response"
 
 base64url() {
   openssl base64 -A | tr '+/' '-_' | tr -d '='
@@ -62,6 +66,10 @@ jwt="${unsigned}.${signature}"
 # macOS's /usr/bin/mktemp ignores $TMPDIR without a template.
 curl_err=$(mktemp "${TMPDIR:-/tmp}/gh-app-token.XXXXXXXX") || fail "cannot make a temporary file for curl's error"
 trap 'rm -f "$curl_err"' EXIT
+# bash 5.2 may skip the EXIT trap when an untrapped SIGHUP ends it.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # The response body is never printed: on success it holds the token. It goes
 # to jq through a pipe, because bash 3.2 writes a here-string to a file.
@@ -70,18 +78,24 @@ response=$(curl -sS -X POST \
   -H "Accept: application/vnd.github+json" \
   -w '\n%{http_code}' \
   "https://api.github.com/app/installations/${INSTALLATION_ID}/access_tokens" \
-  2>"$curl_err") \
-  || fail "cannot reach api.github.com: $(<"$curl_err")"
+  2>"$curl_err") || {
+  curl_status=$?
+  curl_message=$(<"$curl_err")
+  fail "cannot reach api.github.com, curl exit $curl_status: ${curl_message:-curl gave no message}"
+}
 
 status=${response##*$'\n'}
 body=${response%$'\n'*}
 
 if [[ "$status" != 2?? ]]; then
-  message=$(printf '%s' "$body" | jq -r '.message? // empty | strings' 2>/dev/null) || message=""
-  fail "GitHub answered HTTP $status to the token request: ${message:-the response has no message}"
+  if message=$(printf '%s' "$body" | jq -r '.message? // empty | strings' 2>/dev/null); then
+    fail "GitHub answered HTTP $status to the token request: ${message:-the response has no message}"
+  fi
+  fail "GitHub answered HTTP $status to the token request, and the response is not JSON"
 fi
 
-token=$(printf '%s' "$body" | jq -r '.token? // empty | strings' 2>/dev/null) || token=""
+token=$(printf '%s' "$body" | jq -r '.token? // empty | strings' 2>/dev/null) \
+  || fail "GitHub answered HTTP $status to the token request, but the response is not JSON"
 if [[ -z "$token" ]]; then
   fail "GitHub answered HTTP $status to the token request, but the response holds no token"
 fi
