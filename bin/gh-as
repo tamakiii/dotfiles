@@ -131,12 +131,20 @@ case "$auth_type" in
     read_secret app_id "$app_id_ref"
     read_secret installation_id "$(echo "$app_config" | "$JQ" -r '."installation-id"')"
     read_secret private_key "$(echo "$app_config" | "$JQ" -r '."private-key"')"
+    # gh-app-token's stderr goes to a file, not into $token with 2>&1: a line
+    # it printed on success would end up in GH_TOKEN.
+    token_err=$(mktemp) || die "cannot make a temporary file for gh-app-token's errors"
     # gh-app-token calls jq, which may be a mise shim (see find_tool).
     token=$(cd "$HOME" && "${HOME}/.local/bin/gh-app-token" \
       "$app_id" \
       "$installation_id" \
-      <(printf '%s\n' "$private_key")) \
-      || die "gh-app-token failed for the app in $app_id_ref"
+      <(printf '%s\n' "$private_key") \
+      2>"$token_err") || {
+      reason=$(awk 'NR > 1 { printf "; " } { printf "%s", $0 }' "$token_err")
+      rm -f "$token_err"
+      die "gh-app-token failed for the app in $app_id_ref: ${reason:-it gave no reason}"
+    }
+    rm -f "$token_err"
     [[ -n "$token" ]] || die "gh-app-token returned an empty token for the app in $app_id_ref"
     export GH_TOKEN="$token"
     ;;

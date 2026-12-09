@@ -11,7 +11,9 @@ set -euo pipefail
 #   installation-id  GitHub App Installation ID
 #   pem-file         Path to the .pem private key (or process substitution)
 #
-# Output: a short-lived installation token (expires ~1h) on stdout.
+# Output: a short-lived installation token (expires ~1h) on stdout. On a
+# failure, a line on stderr that starts with "gh-app-token:" and says why,
+# and a non-zero exit.
 #
 # Example:
 #   gh-app-token "$(pass show tamakiii/github.com/tamakiii-claude/app-id)" \
@@ -26,6 +28,11 @@ if [[ -z "$APP_ID" ]] || [[ -z "$INSTALLATION_ID" ]] || [[ -z "$PEM_FILE" ]]; th
   echo "Usage: gh-app-token <app-id> <installation-id> <pem-file>" >&2
   exit 1
 fi
+
+fail() {
+  echo "gh-app-token: $*" >&2
+  exit 1
+}
 
 base64url() {
   openssl base64 -A | tr '+/' '-_' | tr -d '='
@@ -45,19 +52,34 @@ unsigned="${header_b64}.${payload_b64}"
 
 signature=$(printf '%s' "$unsigned" \
   | openssl dgst -sha256 -sign "$PEM_FILE" \
-  | base64url)
+  | base64url) \
+  || fail "cannot sign the JWT with the private key in $PEM_FILE"
 
 jwt="${unsigned}.${signature}"
 
-token=$(curl -s -X POST \
+curl_err=$(mktemp) || fail "cannot make a temporary file for curl's error"
+trap 'rm -f "$curl_err"' EXIT
+
+# The response body is never printed: on success it holds the token.
+response=$(curl -sS -X POST \
   -H "Authorization: Bearer ${jwt}" \
   -H "Accept: application/vnd.github+json" \
+  -w '\n%{http_code}' \
   "https://api.github.com/app/installations/${INSTALLATION_ID}/access_tokens" \
-  | jq -r '.token // empty')
+  2>"$curl_err") \
+  || fail "cannot reach api.github.com: $(<"$curl_err")"
 
+status=${response##*$'\n'}
+body=${response%$'\n'*}
+
+if [[ "$status" != 2?? ]]; then
+  message=$(jq -r '.message? // empty | strings' <<<"$body" 2>/dev/null) || message=""
+  fail "GitHub answered HTTP $status to the token request: ${message:-the response has no message}"
+fi
+
+token=$(jq -r '.token? // empty | strings' <<<"$body" 2>/dev/null) || token=""
 if [[ -z "$token" ]]; then
-  echo "Error: failed to obtain installation token" >&2
-  exit 1
+  fail "GitHub answered HTTP $status to the token request, but the response holds no token"
 fi
 
 printf '%s' "$token"
