@@ -131,16 +131,11 @@ case "$auth_type" in
     read_secret app_id "$app_id_ref"
     read_secret installation_id "$(echo "$app_config" | "$JQ" -r '."installation-id"')"
     read_secret private_key "$(echo "$app_config" | "$JQ" -r '."private-key"')"
-    # gh-app-token's stderr goes to a file, not into $token with 2>&1: a line
-    # it printed on success would end up in GH_TOKEN.
     # macOS's /usr/bin/mktemp ignores $TMPDIR without a template.
     token_err=$(mktemp "${TMPDIR:-/tmp}/gh-as.XXXXXXXX") \
       || die "cannot make a temporary file for gh-app-token's errors"
     trap 'rm -f "$token_err"' EXIT
-    # On a signal, remove the file, then die of that same signal: a calling
-    # bash goes on with its loop after Ctrl-C unless the child died of SIGINT.
-    # The EXIT trap alone is not enough, since bash 5.2 may skip it on an
-    # untrapped SIGHUP.
+    # Die of the signal itself: a calling bash loop goes on after Ctrl-C unless the child died of SIGINT.
     on_signal() {
       rm -f "$token_err"
       trap - "$1" EXIT
