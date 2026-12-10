@@ -2,6 +2,7 @@
 .PHONY: install install-myfiles install-os 
 .PHONY: uninstall uninstall-os uninstall-myfiles
 .PHONY: check check-myfiles check-os check-gh-extension
+.PHONY: test
 
 UNAME := $(shell uname -s)
 ifeq ($(UNAME),Darwin)
@@ -108,6 +109,9 @@ check: check-myfiles check-os check-gh-extension
 
 check-myfiles:
 	$(MAKE) -s -C ~/.myfiles check
+
+test:
+	cd "$$HOME" && bats "$(CURDIR)/test"
 
 check-os:
 	$(MAKE) -s -C os/$(OS) check

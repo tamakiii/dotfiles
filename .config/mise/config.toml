@@ -27,18 +27,9 @@ typos = "1.50.3"
 pandoc = "3.11"
 terraform = "1.16.5"
 "github:arl/gitmux" = "0.11.5"
-# mise lock records no checksum for bats, whose release is GitHub's source
-# archive with no published checksum. Its sha256 in mise.lock is written by
-# hand, and mise lock keeps it. A new version needs a new one, or mise installs
-# it unchecked. Compute it with `curl -fsSL <url> | sha256sum`, from the lock's
-# `url`. The lock's `url_api` serves another archive of the same tag, whose
-# sha256 differs.
 bats = "1.14.0"
 
 [settings]
-# Refuse any version whose download is not recorded in mise.lock. Apart from
-# this setting, mise checks each download against a checksum the lock records
-# for it, and installs a download recorded without one unchecked.
 locked = true
 # The platforms the owner's machines run: airedale and retriever (Fedora),
 # weimaraner (Apple silicon).

@@ -11,11 +11,7 @@ set -euo pipefail
 #   installation-id  GitHub App Installation ID
 #   pem-file         Path to the .pem private key (or process substitution)
 #
-# Output: a short-lived installation token (expires ~1h) on stdout. On a
-# failure, a non-zero exit, with the reason on stderr in a line that starts
-# with "gh-app-token:". Lines of jq, openssl or mktemp may come before it.
-# The usage line and a message of bash's own stand in its place where the
-# script stops before it can say why.
+# Output: the token (valid ~1h) on stdout; on failure, a non-zero exit and the reason on stderr.
 #
 # Example:
 #   gh-app-token "$(pass show tamakiii/github.com/tamakiii-claude/app-id)" \
@@ -36,8 +32,6 @@ fail() {
   exit 1
 }
 
-# Checked before the request, so that a jq that cannot run, such as a mise
-# shim that fails, is not later taken for a response jq cannot read.
 jq -n 'empty' || fail "cannot run jq, which reads GitHub's response"
 
 base64url() {
@@ -66,9 +60,8 @@ jwt="${unsigned}.${signature}"
 # macOS's /usr/bin/mktemp ignores $TMPDIR without a template.
 curl_err=$(mktemp "${TMPDIR:-/tmp}/gh-app-token.XXXXXXXX") || fail "cannot make a temporary file for curl's error"
 trap 'rm -f "$curl_err"' EXIT
-# On a signal, remove the file, then die of that same signal: a calling bash
-# goes on with its loop after Ctrl-C unless the child died of SIGINT. The EXIT
-# trap alone is not enough, since bash 5.2 may skip it on an untrapped SIGHUP.
+# Die of the signal itself: a calling bash loop goes on after Ctrl-C unless the child died of SIGINT.
+# Trap HUP too: bash 5.2 may skip the EXIT trap on an untrapped SIGHUP.
 on_signal() {
   rm -f "$curl_err"
   trap - "$1" EXIT
@@ -78,8 +71,7 @@ trap 'on_signal HUP' HUP
 trap 'on_signal INT' INT
 trap 'on_signal TERM' TERM
 
-# The response body is never printed: on success it holds the token. It goes
-# to jq through a pipe, because bash 3.2 writes a here-string to a file.
+# The body holds the token: never print it, and pipe it, since bash 3.2 writes a here-string to a file.
 response=$(curl -sS -X POST \
   -H "Authorization: Bearer ${jwt}" \
   -H "Accept: application/vnd.github+json" \
