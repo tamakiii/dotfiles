@@ -131,12 +131,36 @@ case "$auth_type" in
     read_secret app_id "$app_id_ref"
     read_secret installation_id "$(echo "$app_config" | "$JQ" -r '."installation-id"')"
     read_secret private_key "$(echo "$app_config" | "$JQ" -r '."private-key"')"
+    # gh-app-token's stderr goes to a file, not into $token with 2>&1: a line
+    # it printed on success would end up in GH_TOKEN.
+    # macOS's /usr/bin/mktemp ignores $TMPDIR without a template.
+    token_err=$(mktemp "${TMPDIR:-/tmp}/gh-as.XXXXXXXX") \
+      || die "cannot make a temporary file for gh-app-token's errors"
+    trap 'rm -f "$token_err"' EXIT
+    # On a signal, remove the file, then die of that same signal: a calling
+    # bash goes on with its loop after Ctrl-C unless the child died of SIGINT.
+    # The EXIT trap alone is not enough, since bash 5.2 may skip it on an
+    # untrapped SIGHUP.
+    on_signal() {
+      rm -f "$token_err"
+      trap - "$1" EXIT
+      kill -s "$1" "$$"
+    }
+    trap 'on_signal HUP' HUP
+    trap 'on_signal INT' INT
+    trap 'on_signal TERM' TERM
     # gh-app-token calls jq, which may be a mise shim (see find_tool).
     token=$(cd "$HOME" && "${HOME}/.local/bin/gh-app-token" \
       "$app_id" \
       "$installation_id" \
-      <(printf '%s\n' "$private_key")) \
-      || die "gh-app-token failed for the app in $app_id_ref"
+      <(printf '%s\n' "$private_key") \
+      2>"$token_err") || {
+      reason=$(awk 'NR > 1 { printf "; " } { printf "%s", $0 }' "$token_err") || reason=""
+      die "gh-app-token failed for the app in $app_id_ref: ${reason:-it gave no reason}"
+    }
+    # The exec of gh below does not run the EXIT trap.
+    rm -f "$token_err"
+    trap - EXIT HUP INT TERM
     [[ -n "$token" ]] || die "gh-app-token returned an empty token for the app in $app_id_ref"
     export GH_TOKEN="$token"
     ;;
