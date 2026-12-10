@@ -136,6 +136,7 @@ case "$auth_type" in
       || die "cannot make a temporary file for gh-app-token's errors"
     trap 'rm -f "$token_err"' EXIT
     # Die of the signal itself: a calling bash loop goes on after Ctrl-C unless the child died of SIGINT.
+    # Trap HUP too: bash 5.2 may skip the EXIT trap on an untrapped SIGHUP.
     on_signal() {
       rm -f "$token_err"
       trap - "$1" EXIT

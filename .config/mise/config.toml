@@ -27,7 +27,6 @@ typos = "1.50.3"
 pandoc = "3.11"
 terraform = "1.16.5"
 "github:arl/gitmux" = "0.11.5"
-# mise lock records no checksum for bats: on a bump, write `curl -fsSL <url> | sha256sum` of the lock's url (not url_api) into mise.lock.
 bats = "1.14.0"
 
 [settings]

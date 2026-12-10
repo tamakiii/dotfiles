@@ -11,7 +11,7 @@ set -euo pipefail
 #   installation-id  GitHub App Installation ID
 #   pem-file         Path to the .pem private key (or process substitution)
 #
-# Output: the token (valid ~1h) on stdout; on failure, a non-zero exit and a stderr line starting "gh-app-token:".
+# Output: the token (valid ~1h) on stdout; on failure, a non-zero exit and the reason on stderr.
 #
 # Example:
 #   gh-app-token "$(pass show tamakiii/github.com/tamakiii-claude/app-id)" \
@@ -61,6 +61,7 @@ jwt="${unsigned}.${signature}"
 curl_err=$(mktemp "${TMPDIR:-/tmp}/gh-app-token.XXXXXXXX") || fail "cannot make a temporary file for curl's error"
 trap 'rm -f "$curl_err"' EXIT
 # Die of the signal itself: a calling bash loop goes on after Ctrl-C unless the child died of SIGINT.
+# Trap HUP too: bash 5.2 may skip the EXIT trap on an untrapped SIGHUP.
 on_signal() {
   rm -f "$curl_err"
   trap - "$1" EXIT
