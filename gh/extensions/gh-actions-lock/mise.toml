@@ -1,15 +1,8 @@
-# The gh-actions-lock binary that the extension beside this file runs, pinned,
-# for its use alone. It is not in .config/mise/config.toml: that would put a
-# gh-actions-lock shim on PATH, and called bare the tool reads gh's stored
-# login, which on the owner's machines is the human tamakiii's.
-#
-#   mise -C gh/extensions/gh-actions-lock lock    after changing the version
+# Run mise -C gh/extensions/gh-actions-lock lock after changing the version.
 
 [tools]
 "github:github/gh-actions-lock" = { version = "0.5.1", bin = "gh-actions-lock" }
 
 [settings]
-# Refuse any version whose download is not already recorded, with its
-# checksum, in mise.lock beside this file.
 locked = true
 lockfile_platforms = ["linux-x64", "macos-arm64"]
