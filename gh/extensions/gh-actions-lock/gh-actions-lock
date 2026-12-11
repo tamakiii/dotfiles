@@ -1,19 +1,4 @@
 #!/bin/sh
-# gh runs this as the extension `gh actions-lock`. Run it as
-# `gh-as <identity> actions-lock`, which hands it that identity's GH_TOKEN.
-#
-# GH_TOKEN is the only credential it lets through: the tool and mise each
-# fall back to gh's stored login, which on the owner's machines is the human
-# tamakiii's, so every path that would reach it is given GH_TOKEN instead,
-# and gh's stored logins are hidden from the tool. GH_TOKEN is taken to be a
-# github.com token, as gh-as hands out; it is also sent to api.github.com for
-# public actions when the target host is *.ghe.com.
-#
-# The binary is the one mise.toml beside this file pins, checked against
-# mise.lock there. mise resolves it from this directory, whatever the caller's
-# directory holds, and keeps it, its state and its cache in a data directory
-# of its own, so no gh-actions-lock command or shim is on PATH and nothing
-# lands in the machine's shared mise state.
 set -eu
 
 if [ -z "${GH_TOKEN:-}" ]; then
@@ -21,19 +6,16 @@ if [ -z "${GH_TOKEN:-}" ]; then
   exit 1
 fi
 
-# The tool reads public github.com actions with this token when the target
-# host is *.ghe.com; unset, it reads gh's stored github.com login.
+# For *.ghe.com, public lookups at api.github.com can fall back to gh's stored github.com login.
 export GH_ACTIONS_LOCK_GITHUB_COM_TOKEN="$GH_TOKEN"
-# mise calls the GitHub API with this token; unset, it reads gh's hosts.yml.
+# mise can fall back to gh's hosts.yml for GitHub API calls.
 export MISE_GITHUB_TOKEN="$GH_TOKEN"
 export MISE_GITHUB_GH_CLI_TOKENS=false
 
 dir=$(dirname "$(readlink -f "$0")")
 root="${XDG_DATA_HOME:-$HOME/.local/share}/gh-actions-lock"
 
-# For a host other than github.com and *.ghe.com, the tool ignores GH_TOKEN
-# and reads that host's stored login from gh's hosts.yml, or runs
-# `$GH_PATH auth token`. An empty gh config and no gh leave it none.
+# For GitHub Enterprise Server, go-gh ignores GH_TOKEN and can read hosts.yml or run gh auth token.
 mkdir -p "$root/gh-config"
 export GH_CONFIG_DIR="$root/gh-config"
 export GH_PATH=false

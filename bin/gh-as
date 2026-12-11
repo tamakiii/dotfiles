@@ -25,8 +25,7 @@ find_tool() {
       continue
     fi
     if [[ "${real##*/}" == mise ]]; then
-      # mise, shims included, refuses to run in a directory whose mise config
-      # is not trusted, such as a clone of this repository.
+      # mise refuses to resolve shims in directories with untrusted configuration.
       (cd "$HOME" && "$real" which "$name")
       return
     fi
@@ -145,7 +144,7 @@ case "$auth_type" in
     trap 'on_signal HUP' HUP
     trap 'on_signal INT' INT
     trap 'on_signal TERM' TERM
-    # gh-app-token calls jq, which may be a mise shim (see find_tool).
+    # gh-app-token invokes jq via PATH, where it may be a mise shim.
     token=$(cd "$HOME" && "${HOME}/.local/bin/gh-app-token" \
       "$app_id" \
       "$installation_id" \
