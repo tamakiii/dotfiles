@@ -28,6 +28,9 @@ pandoc = "3.11"
 terraform = "1.16.5"
 "github:arl/gitmux" = "0.11.5"
 bats = "1.14.0"
+opentofu = "1.13.11"
+shellcheck = "0.12.0"
+actionlint = "1.7.12"
 
 [settings]
 locked = true
