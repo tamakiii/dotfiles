@@ -11,6 +11,4 @@ nohup.out
 !*.local/
 .*.local/
 worktrees/
-/.claude/worktrees/
-# Claude Code keeps per-session state in .claude/.cc-writes/.
 **/.claude/.cc-writes/
