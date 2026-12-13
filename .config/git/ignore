@@ -10,3 +10,5 @@ nohup.out
 *.local
 !*.local/
 .*.local/
+worktrees/
+**/.claude/.cc-writes/
