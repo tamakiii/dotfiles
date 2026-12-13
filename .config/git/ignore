@@ -10,8 +10,7 @@ nohup.out
 *.local
 !*.local/
 .*.local/
-# Agent sessions write these inside any repository they work in: git worktrees
-# and Claude Code's per-session state.
 worktrees/
 /.claude/worktrees/
+# Claude Code keeps per-session state in .claude/.cc-writes/.
 **/.claude/.cc-writes/
