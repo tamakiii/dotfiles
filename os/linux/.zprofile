@@ -1,8 +1,6 @@
 paths=(
-    # Local project binaries
-    "bin"
-    ".local/bin"
     "$HOME/.local/bin"
+    # The current project's virtualenv, ahead of the system's python
     ".venv/bin"
 
     # mise's shims for .config/mise/config.toml; after ~/.local/bin so its gh
@@ -33,6 +31,14 @@ paths=(
     "/usr/local/bin"
     "/usr/bin"
     "/bin"
+
+    # The current directory's own bin and .local/bin, after every absolute
+    # entry. Go's os/exec refuses a command found through a relative entry
+    # (exec.ErrDot), and gh-as is in both ~/.local/bin and ~/.dotfiles/bin,
+    # so pr-watch and the other Go tools that run gh-as failed from $HOME and
+    # from ~/.dotfiles while these came first (tamakiii/myfiles#1192).
+    "bin"
+    ".local/bin"
 )
 
 # Build PATH from array
