@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/agy-as/identities"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/agy-as"
+
+die() {
+  echo "agy-as: $*" >&2
+  exit 1
+}
+
+entries() {
+  grep -v -E '^[[:space:]]*(#|$)' "$CONFIG" || true
+}
+
+usage() {
+  echo "Usage: agy-as <identity> [agy args...]" >&2
+  echo "       agy-as <identity> login" >&2
+  echo "Each line of $CONFIG is: <identity> <email> [own-home]" >&2
+  if [[ -f "$CONFIG" ]]; then
+    echo "Identities in $CONFIG:" >&2
+    entries | awk '{ print "  " $1 }' >&2
+  fi
+}
+
+if [[ $# -lt 1 ]]; then
+  usage
+  exit 2
+fi
+
+identity=$1
+shift
+
+[[ -f "$CONFIG" ]] || die "config not found: $CONFIG"
+[[ "$identity" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid identity: $identity"
+
+read -r email mode extra < <(entries | awk -v id="$identity" '$1 == id { $1 = ""; print; exit }') || true
+if [[ -z "${email:-}" ]]; then
+  echo "agy-as: unknown identity: $identity" >&2
+  usage
+  exit 1
+fi
+[[ -z "${extra:-}" ]] || die "$identity: too many fields in $CONFIG"
+
+case "${mode:-}" in
+  "") ;;
+  own-home)
+    export HOME="$DATA/$identity"
+    mkdir -p "$DATA"
+    [[ -d "$HOME" ]] || mkdir -m 700 "$HOME"
+    ;;
+  *) die "$identity: unknown option in $CONFIG: $mode" ;;
+esac
+
+check_account() {
+  local status signed
+  if ! status=$(agy login --status 2>&1); then
+    die "$identity is not signed in under $HOME; run: agy-as $identity login"
+  fi
+  signed=$(sed -n -E 's/^Signed in as ([^ ]+) .*/\1/p' <<<"$status")
+  [[ -n "$signed" ]] || die "cannot read the account from 'agy login --status': $status"
+  [[ "$signed" == "$email" ]] ||
+    die "agy under $HOME is signed in as $signed, not $email ($identity); the Antigravity app and editor extensions share this sign-in and may have replaced it; run 'agy-as $identity logout' and then 'agy-as $identity login'"
+}
+
+case "${1:-}" in
+  login)
+    agy "$@"
+    check_account
+    echo "agy-as: $identity is signed in as $email under $HOME" >&2
+    ;;
+  logout)
+    exec agy "$@"
+    ;;
+  *)
+    check_account
+    exec agy "$@"
+    ;;
+esac

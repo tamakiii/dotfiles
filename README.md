@@ -70,3 +70,21 @@ mise lock --global      # after changing a version in config.toml
 `GH_TOKEN` is the only credential the extension lets through. It refuses to run without one. It hands `GH_TOKEN` to the tool and to mise wherever they would otherwise read gh's stored login, which on the owner's machines is the human `tamakiii`'s. It also hides gh's stored logins from the tool, which would read them for a host other than github.com and `*.ghe.com`. `GH_TOKEN` is taken to be a github.com token, as `gh-as` hands out.
 
 `.zprofile` puts `~/.local/share/mise/shims` on `PATH` right after `~/.local/bin`, so the `gh` wrapper there stays ahead of the real `gh`. Where mise is not installed that directory does not exist and nothing changes.
+
+## agy-as (macOS)
+
+`agy-as <identity> [agy args...]` runs the Antigravity CLI, `agy`, signed in as one of several Google accounts. `make install` links it to `~/.local/bin/agy-as` on macOS.
+
+On macOS agy keeps its sign-in in one item of the login Keychain under a fixed name, which the Antigravity app and editor extensions share, so one `HOME` holds one account. agy reaches the Keychain through `HOME`: under a `HOME` without `Library/Keychains` it finds no sign-in, and agy-as relies on agy keeping the sign-in it makes there under that `HOME`. On Linux agy keeps its sign-in in the Secret Service over D-Bus, and whether that follows `HOME` was not checked, so agy-as stays under `os/mac`.
+
+Identities are listed in `~/.config/agy-as/identities` (`$XDG_CONFIG_HOME/agy-as/identities`), one per line:
+
+```
+# identity  email                [own-home]
+work        you@work.example
+personal    you@personal.example  own-home
+```
+
+* An identity without `own-home` runs agy with your `HOME` and the Keychain sign-in.
+* An identity with `own-home` runs agy with `HOME` set to `~/.local/share/agy-as/<identity>` (`$XDG_DATA_HOME/agy-as/<identity>`), created with mode 0700. Sign it in once with `agy-as <identity> login`. The commands agy runs, such as git and gh, inherit that `HOME`, so they do not see your `~/.gitconfig`, `~/.config` or login Keychain.
+* Before every run other than `login` and `logout`, agy-as asks `agy login --status` which account agy is signed in as, and runs nothing when it is not the identity's email.
