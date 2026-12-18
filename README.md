@@ -71,11 +71,11 @@ mise lock --global      # after changing a version in config.toml
 
 `.zprofile` puts `~/.local/share/mise/shims` on `PATH` right after `~/.local/bin`, so the `gh` wrapper there stays ahead of the real `gh`. Where mise is not installed that directory does not exist and nothing changes.
 
-## agy-as (macOS)
+## agy-as
 
-`agy-as <identity> [agy args...]` runs the Antigravity CLI, `agy`, signed in as one of several Google accounts. `make install` links it to `~/.local/bin/agy-as` on macOS.
+`agy-as <identity> [agy args...]` runs the Antigravity CLI, `agy`, signed in as one of several Google accounts. It is for macOS only, and `make install` links it to `~/.local/bin/agy-as` there.
 
-On macOS agy keeps its sign-in in one item of the login Keychain under a fixed name, which the Antigravity app and editor extensions share, so one `HOME` holds one account. agy reaches the Keychain through `HOME`: under a `HOME` without `Library/Keychains` it finds no sign-in, and on signing in it gives up on the Keychain after 5 seconds and keeps the sign-in in `.gemini/antigravity-cli/antigravity-oauth-token-unified` under that `HOME`, with mode 0600. On Linux agy keeps its sign-in in the Secret Service over D-Bus, and whether that follows `HOME` was not checked, so agy-as stays under `os/mac`.
+On macOS agy keeps its sign-in in one item of the login Keychain under a fixed name, which the Antigravity app and editor extensions share, so one `HOME` holds one account. agy reaches the Keychain through `HOME`: under a `HOME` without `Library/Keychains` it finds no sign-in. When it signs in under such a `HOME`, it gives up on the Keychain after 5 seconds and keeps the sign-in in `.gemini/antigravity-cli/antigravity-oauth-token-unified` under that `HOME`, with mode 0600.
 
 Identities are listed in `~/.config/agy-as/identities` (`$XDG_CONFIG_HOME/agy-as/identities`), one per line:
 
@@ -86,5 +86,5 @@ personal    you@personal.example  own-home
 ```
 
 * An identity without `own-home` runs agy with your `HOME` and the Keychain sign-in.
-* An identity with `own-home` runs agy with `HOME` set to `~/.local/share/agy-as/<identity>` (`$XDG_DATA_HOME/agy-as/<identity>`), created with mode 0700. Sign it in once with `agy-as <identity> login`. The commands agy runs, such as git and gh, inherit that `HOME`, so they do not see your `~/.gitconfig`, `~/.config` or login Keychain.
+* An identity with `own-home` runs agy with `HOME` set to `~/.local/share/agy-as/<identity>` (`$XDG_DATA_HOME/agy-as/<identity>`), created with mode 0700. Sign it in once with `agy-as <identity> login`. The commands agy runs, such as git and gh, inherit that `HOME`, so they do not see your `~/.gitconfig`, `~/.config` or login Keychain. ssh still finds `~/.ssh`, because it looks up your home directory from the account, not from `HOME`. `make uninstall` removes the link and leaves `~/.local/share/agy-as`, with the sign-ins in it; delete it by hand to remove them.
 * Before every run other than `login` and `logout`, agy-as asks `agy login --status` which account agy is signed in as, and runs nothing when it is not the identity's email.

@@ -9,7 +9,7 @@ echo "$HOME|$*" >>"$CALLS"
 case "$*" in
   "login --status")
     [ -f "$HOME/signed-in" ] || { echo "Error: not signed in; run 'agy login' to sign in" >&2; exit 1; }
-    echo "Signed in as $(cat "$HOME/signed-in") (Google OAuth)."
+    echo "Signed in as $(cat "$HOME/signed-in")${STATUS_SUFFIX- (Google OAuth).}"
     ;;
   login)
     echo "$LOGIN_AS" >"$HOME/signed-in"
@@ -65,7 +65,8 @@ EOF
 @test "login creates the identity's HOME, readable by the owner alone, and signs in there" {
   LOGIN_AS=personal@example.com run "$agy_as" personal login
   [ "$status" -eq 0 ]
-  [ "$(stat -f %Lp "$XDG_DATA_HOME/agy-as/personal")" = 700 ]
+  own="$XDG_DATA_HOME/agy-as/personal"
+  [ "$(stat -f %Lp "$own" 2>/dev/null || stat -c %a "$own")" = 700 ]
   [ "$(cat "$XDG_DATA_HOME/agy-as/personal/signed-in")" = personal@example.com ]
   [ ! -e "$HOME/signed-in" ]
 }
@@ -89,4 +90,20 @@ EOF
   run "$agy_as" ../work
   [ "$status" -ne 0 ]
   [[ "$output" == *"invalid identity"* ]]
+  run "$agy_as" ..
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"invalid identity"* ]]
+}
+
+@test "a status line without the sign-in method still names the account" {
+  echo work@example.com >"$HOME/signed-in"
+  STATUS_SUFFIX=. run "$agy_as" work models
+  [ "$status" -eq 0 ]
+  [ "$(tail -n 1 "$CALLS")" = "$HOME|models" ]
+}
+
+@test "agy missing from PATH is reported as such, not as a missing sign-in" {
+  PATH=/usr/bin:/bin run "$agy_as" work models
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"agy is not on PATH"* ]]
 }
