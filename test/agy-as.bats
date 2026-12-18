@@ -66,7 +66,7 @@ EOF
   LOGIN_AS=personal@example.com run "$agy_as" personal login
   [ "$status" -eq 0 ]
   own="$XDG_DATA_HOME/agy-as/personal"
-  [ "$(stat -f %Lp "$own" 2>/dev/null || stat -c %a "$own")" = 700 ]
+  [ "$(stat -c %a "$own" 2>/dev/null || stat -f %Lp "$own")" = 700 ]
   [ "$(cat "$XDG_DATA_HOME/agy-as/personal/signed-in")" = personal@example.com ]
   [ ! -e "$HOME/signed-in" ]
 }
