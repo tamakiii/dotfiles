@@ -8,9 +8,11 @@ install: \
 	~/.zprofile \
 	~/.config/ghostty/config \
 	~/.local/bin/github-mcp-headers \
-	~/.local/bin/gw
+	~/.local/bin/gw \
+	~/.local/bin/agy-as
 
 uninstall:
+	rm -rf ~/.local/bin/agy-as
 	rm -rf ~/.local/bin/gw
 	rm -rf ~/.local/bin/github-mcp-headers
 	rm -f ~/.config/ghostty/config
@@ -21,7 +23,7 @@ check:
 	@err=0; \
 	for link in \
 		~/.zshenv ~/.zprofile ~/.config/ghostty/config \
-		~/.local/bin/github-mcp-headers ~/.local/bin/gw \
+		~/.local/bin/github-mcp-headers ~/.local/bin/gw ~/.local/bin/agy-as \
 	; do \
 		if [ ! -e "$$link" ]; then \
 			echo "BROKEN: $$link"; err=1; \
@@ -42,4 +44,7 @@ check:
 	ln -sfnv $(abspath $|) $@
 
 ~/.local/bin/gw: | bin/gw
+	ln -sfnv $(abspath $|) $@
+
+~/.local/bin/agy-as: | bin/agy-as
 	ln -sfnv $(abspath $|) $@
