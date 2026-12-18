@@ -53,27 +53,27 @@ case "${mode:-}" in
 esac
 
 check_account() {
-  local status signed
+  local why=$1 status signed
   if ! status=$(agy login --status 2>&1); then
     die "$identity is not signed in under $HOME; run: agy-as $identity login"
   fi
   signed=$(sed -n -E 's/^Signed in as ([^ ]+) .*/\1/p' <<<"$status")
   [[ -n "$signed" ]] || die "cannot read the account from 'agy login --status': $status"
   [[ "$signed" == "$email" ]] ||
-    die "agy under $HOME is signed in as $signed, not $email ($identity); the Antigravity app and editor extensions share this sign-in and may have replaced it; run 'agy-as $identity logout' and then 'agy-as $identity login'"
+    die "agy under $HOME is signed in as $signed, not $email ($identity); $why; run 'agy-as $identity logout' and then 'agy-as $identity login'"
 }
 
 case "${1:-}" in
   login)
     agy "$@"
-    check_account
+    check_account "the browser signed in another Google account; choose $email in the browser"
     echo "agy-as: $identity is signed in as $email under $HOME" >&2
     ;;
   logout)
     exec agy "$@"
     ;;
   *)
-    check_account
+    check_account "the Antigravity app and editor extensions share this sign-in and may have replaced it"
     exec agy "$@"
     ;;
 esac

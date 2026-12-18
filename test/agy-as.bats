@@ -70,10 +70,11 @@ EOF
   [ ! -e "$HOME/signed-in" ]
 }
 
-@test "login as the wrong account fails" {
+@test "login as the wrong account fails and says which account to choose in the browser" {
   LOGIN_AS=work@example.com run "$agy_as" personal login
   [ "$status" -ne 0 ]
   [[ "$output" == *"not personal@example.com"* ]]
+  [[ "$output" == *"choose personal@example.com in the browser"* ]]
 }
 
 @test "an unknown identity lists the configured ones" {

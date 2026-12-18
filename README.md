@@ -75,7 +75,7 @@ mise lock --global      # after changing a version in config.toml
 
 `agy-as <identity> [agy args...]` runs the Antigravity CLI, `agy`, signed in as one of several Google accounts. `make install` links it to `~/.local/bin/agy-as` on macOS.
 
-On macOS agy keeps its sign-in in one item of the login Keychain under a fixed name, which the Antigravity app and editor extensions share, so one `HOME` holds one account. agy reaches the Keychain through `HOME`: under a `HOME` without `Library/Keychains` it finds no sign-in, and agy-as relies on agy keeping the sign-in it makes there under that `HOME`. On Linux agy keeps its sign-in in the Secret Service over D-Bus, and whether that follows `HOME` was not checked, so agy-as stays under `os/mac`.
+On macOS agy keeps its sign-in in one item of the login Keychain under a fixed name, which the Antigravity app and editor extensions share, so one `HOME` holds one account. agy reaches the Keychain through `HOME`: under a `HOME` without `Library/Keychains` it finds no sign-in, and on signing in it gives up on the Keychain after 5 seconds and keeps the sign-in in `.gemini/antigravity-cli/antigravity-oauth-token-unified` under that `HOME`, with mode 0600. On Linux agy keeps its sign-in in the Secret Service over D-Bus, and whether that follows `HOME` was not checked, so agy-as stays under `os/mac`.
 
 Identities are listed in `~/.config/agy-as/identities` (`$XDG_CONFIG_HOME/agy-as/identities`), one per line:
 
