@@ -4,7 +4,7 @@ setup() {
   stubs="$BATS_TEST_TMPDIR/bin"
   mkdir -p "$stubs"
   openssl genrsa -out "$BATS_TEST_TMPDIR/key.pem" 2048 2>/dev/null
-  printf '#!/bin/sh\ntouch "%s/curl-ran"\nprintf %s\n' "$BATS_TEST_TMPDIR" "'{\"token\":\"x\"}\n201'" >"$stubs/curl"
+  printf '#!/bin/sh\ntouch "%s/curl-ran"\ncat >/dev/null\nprintf %s\n' "$BATS_TEST_TMPDIR" "'{\"token\":\"x\"}\n201'" >"$stubs/curl"
   chmod +x "$stubs/curl"
 }
 
