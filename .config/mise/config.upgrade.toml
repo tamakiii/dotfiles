@@ -1,0 +1,26 @@
+# What the workflow mise-upgrade.yml proposes, and how. It is read only under
+# MISE_ENV=upgrade, which that workflow sets: `mise upgrade --pr` came to mise
+# after the version some machines run, and that version warns about this table
+# on every command.
+
+[settings]
+experimental = true
+
+[upgrade_prs]
+minimum_release_age = "7d"
+commit_message = "mise: {{ summary }}"
+
+[upgrade_prs.groups.tools]
+tools = ["*"]
+exclude_tools = ["node"]
+pin = true
+
+# On its own, because the next version can be a new major.
+[upgrade_prs.groups.node]
+tools = ["node"]
+pin = true
+
+[upgrade_prs.groups.gh-actions-lock]
+dir = "gh/extensions/gh-actions-lock"
+tools = ["*"]
+pin = true
