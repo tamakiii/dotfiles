@@ -1,4 +1,4 @@
-.PHONY: help setup teardown
+.PHONY: help setup teardown setup-plugins teardown-plugins
 .PHONY: install install-myfiles install-os 
 .PHONY: uninstall uninstall-os uninstall-myfiles
 .PHONY: check check-myfiles check-os check-gh-extension check-plugins
@@ -20,17 +20,22 @@ help:
 
 setup: \
 	~/.myfiles \
-	~/.local/share/tmux/plugins/tmux-resurrect \
-	~/.local/share/tmux/plugins/tmux-continuum \
-	~/.local/share/zsh/plugins/zsh-autosuggestions \
-	~/.local/share/zsh/plugins/zsh-syntax-highlighting
+	setup-plugins
 
-teardown:
+teardown: teardown-plugins
+	rm -rf ~/.myfiles
+
+setup-plugins:
+	tools/checkout-flake-input tmux-resurrect ~/.local/share/tmux/plugins/tmux-resurrect
+	tools/checkout-flake-input tmux-continuum ~/.local/share/tmux/plugins/tmux-continuum
+	tools/checkout-flake-input zsh-autosuggestions ~/.local/share/zsh/plugins/zsh-autosuggestions
+	tools/checkout-flake-input zsh-syntax-highlighting ~/.local/share/zsh/plugins/zsh-syntax-highlighting
+
+teardown-plugins:
 	rm -rf ~/.local/share/zsh/plugins/zsh-syntax-highlighting
 	rm -rf ~/.local/share/zsh/plugins/zsh-autosuggestions
 	rm -rf ~/.local/share/tmux/plugins/tmux-continuum
 	rm -rf ~/.local/share/tmux/plugins/tmux-resurrect
-	rm -rf ~/.myfiles
 
 install: setup \
 	~/.zshrc \
@@ -78,7 +83,7 @@ uninstall: uninstall-os uninstall-myfiles
 	rm -rf ~/.config/tmux
 	rm -rf ~/.zshrc
 	rm -rf ~/.zsh/antigen.zsh
-	rm -rf ~/.zsh
+	rmdir ~/.zsh 2>/dev/null || true
 
 install-myfiles:
 	$(MAKE) -C ~/.myfiles install
@@ -126,18 +131,6 @@ check-os:
 
 ~/.myfiles:
 	git clone git@github.com:tamakiii/myfiles.git $@
-
-~/.local/share/tmux/plugins/tmux-resurrect: flake.lock
-	tools/checkout-flake-input tmux-resurrect $@
-
-~/.local/share/tmux/plugins/tmux-continuum: flake.lock
-	tools/checkout-flake-input tmux-continuum $@
-
-~/.local/share/zsh/plugins/zsh-autosuggestions: flake.lock
-	tools/checkout-flake-input zsh-autosuggestions $@
-
-~/.local/share/zsh/plugins/zsh-syntax-highlighting: flake.lock
-	tools/checkout-flake-input zsh-syntax-highlighting $@
 
 ~/.zshrc: | .zshrc
 	ln -sfnv $(abspath $|) $@

@@ -76,13 +76,11 @@ mise lock --global      # after changing a version in config.toml
 
 [`flake.nix`](flake.nix) names each plugin's repository and branch, and [`flake.lock`](flake.lock) pins the commit. `make setup` puts that commit under `~/.local/share/zsh/plugins` and `~/.local/share/tmux/plugins`, and `.zshrc` and `tmux.conf` load the plugins from there. Nothing fetches a plugin when a shell or tmux starts.
 
-[`tools/checkout-flake-input`](tools/checkout-flake-input) reads the lock with `jq` and fetches the commit with `git`, so a machine does not need Nix. Nix is needed only to change the lock by hand.
+[`tools/checkout-flake-input`](tools/checkout-flake-input) reads the lock with `jq` and fetches the commit with `git`, so a machine needs those two and not Nix. Nix is needed only to change the lock by hand.
 
-Dependabot opens a pull request for each plugin whose branch has moved, once the commit is seven days old. The lock line alone does not show what changed: read the upstream comparison, `https://github.com/<owner>/<repo>/compare/<old>...<new>`, before merging. A machine gets the commit at its next `make setup` or `make install`, and `make check` fails while a plugin is not at the pinned commit. A plugin directory with local changes is left as it is and reported.
+Dependabot opens a pull request for each plugin whose branch has moved, once the commit is seven days old. The lock line alone does not show what changed: read the upstream comparison, `https://github.com/<owner>/<repo>/compare/<old>...<new>`, before merging. A machine gets the commit at its next `make setup` or `make install`, and `make check` fails while a plugin is not at the pinned commit. A plugin whose files were edited is reported and never overwritten.
 
-To add a plugin, add its input to `flake.nix`, run `nix flake lock`, and give it a rule in the `Makefile` beside the others, in `setup`, `teardown` and `check-plugins` as well.
-
-antigen loaded the zsh plugins before. On a machine that had it, `~/.antigen` and `~/.zsh` are left over and can be deleted.
+To add a plugin, add its input to `flake.nix`, run `nix flake lock`, add it to `setup-plugins`, `teardown-plugins` and `check-plugins` in the `Makefile`, and load it in `.zshrc` or `tmux.conf`.
 
 ## agy-as
 

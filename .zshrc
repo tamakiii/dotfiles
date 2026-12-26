@@ -1,4 +1,4 @@
-# Pinned in flake.lock and put there by `make setup`.
+# `make setup` in ~/.dotfiles checks out what flake.lock pins under ~/.local/share/zsh/plugins.
 for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
   [[ -r ~/.local/share/zsh/plugins/$plugin/$plugin.zsh ]] && source ~/.local/share/zsh/plugins/$plugin/$plugin.zsh
 done

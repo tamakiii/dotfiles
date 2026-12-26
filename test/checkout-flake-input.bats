@@ -54,14 +54,26 @@ checkout() { "$root/tools/checkout-flake-input" "$@"; }
   [ "$(cat "$plugin/example.zsh")" = new ]
 }
 
-@test "a checkout with local changes is left as it is" {
+@test "edited files are reported and kept, at the pinned commit and behind it" {
   checkout example "$plugin"
   echo mine > "$plugin/example.zsh"
-  pin "$new"
-  run checkout example "$plugin"
-  [ "$status" = 1 ]
-  [[ $output == *"has local changes"* ]]
+  for rev in "$old" "$new"; do
+    pin "$rev"
+    run checkout example "$plugin"
+    [ "$status" = 1 ]
+    [[ $output == *"has edited files"* ]]
+    run checkout --check example "$plugin"
+    [ "$status" = 1 ]
+  done
   [ "$(cat "$plugin/example.zsh")" = mine ]
+}
+
+@test "a file that git does not track does not stop a move" {
+  checkout example "$plugin"
+  touch "$plugin/.DS_Store"
+  pin "$new"
+  checkout example "$plugin"
+  [ "$(cat "$plugin/example.zsh")" = new ]
 }
 
 @test "a commit that cannot be fetched leaves nothing behind" {
