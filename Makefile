@@ -134,8 +134,11 @@ check-os:
 ~/.zshrc: | .zshrc
 	ln -sfnv $(abspath $|) $@
 
-~/.config/tmux: | .config/tmux
+~/.config/tmux: ~/.config | .config/tmux
 	ln -sfnv $(abspath $|) $@
+
+~/.config:
+	mkdir -p $@
 
 ~/.config/ghostty:
 	mkdir -p $@
@@ -143,13 +146,13 @@ check-os:
 ~/.config/ghostty/themes: ~/.config/ghostty | .config/ghostty/themes
 	ln -sfnv $(abspath $|) $@
 
-~/.config/gitmux: | .config/gitmux
+~/.config/gitmux: ~/.config | .config/gitmux
 	ln -sfnv $(abspath $|) $@
 
-~/.config/git: | .config/git
+~/.config/git: ~/.config | .config/git
 	ln -sfnv $(abspath $|) $@
 
-~/.config/mise: | .config/mise
+~/.config/mise: ~/.config | .config/mise
 	ln -sfnv $(abspath $|) $@
 
 $(GH_EXTENSIONS):
@@ -171,41 +174,44 @@ check-gh-extension:
 		exit 1; \
 	fi
 
-~/.local/bin/tmux-window-name: | bin/tmux-window-name
+~/.local/bin:
+	mkdir -p $@
+
+~/.local/bin/tmux-window-name: ~/.local/bin | bin/tmux-window-name
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/tmux-pane-label: | bin/tmux-pane-label
+~/.local/bin/tmux-pane-label: ~/.local/bin | bin/tmux-pane-label
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/tmux-rename-sessions: | bin/tmux-rename-sessions
+~/.local/bin/tmux-rename-sessions: ~/.local/bin | bin/tmux-rename-sessions
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/tmux-claude-panes: | bin/tmux-claude-panes
+~/.local/bin/tmux-claude-panes: ~/.local/bin | bin/tmux-claude-panes
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/tmux-claude-status: | bin/tmux-claude-status
+~/.local/bin/tmux-claude-status: ~/.local/bin | bin/tmux-claude-status
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/tmux-claude-launch: | bin/tmux-claude-launch
+~/.local/bin/tmux-claude-launch: ~/.local/bin | bin/tmux-claude-launch
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/tmux-claude-send: | bin/tmux-claude-send
+~/.local/bin/tmux-claude-send: ~/.local/bin | bin/tmux-claude-send
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/tmux-editor: | bin/tmux-editor
+~/.local/bin/tmux-editor: ~/.local/bin | bin/tmux-editor
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/gh-app-token: | bin/gh-app-token
+~/.local/bin/gh-app-token: ~/.local/bin | bin/gh-app-token
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/gh: | bin/gh
+~/.local/bin/gh: ~/.local/bin | bin/gh
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/gh-as: | bin/gh-as
+~/.local/bin/gh-as: ~/.local/bin | bin/gh-as
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/gh-apps: | bin/gh-apps
+~/.local/bin/gh-apps: ~/.local/bin | bin/gh-apps
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/gh-webhooks: | bin/gh-webhooks
+~/.local/bin/gh-webhooks: ~/.local/bin | bin/gh-webhooks
 	ln -sfnv $(abspath $|) $@

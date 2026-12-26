@@ -47,14 +47,20 @@ check-defaults:
 ~/.zprofile: | .zprofile
 	ln -sfnv $(abspath $|) $@
 
-~/.config/ghostty/config: | .config/ghostty/config
+~/.config/ghostty:
+	mkdir -p $@
+
+~/.config/ghostty/config: ~/.config/ghostty | .config/ghostty/config
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/github-mcp-headers: | bin/github-mcp-headers
+~/.local/bin:
+	mkdir -p $@
+
+~/.local/bin/github-mcp-headers: ~/.local/bin | bin/github-mcp-headers
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/gw: | bin/gw
+~/.local/bin/gw: ~/.local/bin | bin/gw
 	ln -sfnv $(abspath $|) $@
 
-~/.local/bin/agy-as: | bin/agy-as
+~/.local/bin/agy-as: ~/.local/bin | bin/agy-as
 	ln -sfnv $(abspath $|) $@
