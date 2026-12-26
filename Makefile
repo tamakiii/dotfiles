@@ -1,7 +1,7 @@
-.PHONY: help setup teardown
+.PHONY: help setup teardown setup-plugins teardown-plugins
 .PHONY: install install-myfiles install-os 
 .PHONY: uninstall uninstall-os uninstall-myfiles
-.PHONY: check check-myfiles check-os check-gh-extension
+.PHONY: check check-myfiles check-os check-gh-extension check-plugins
 .PHONY: test
 
 UNAME := $(shell uname -s)
@@ -20,17 +20,24 @@ help:
 
 setup: \
 	~/.myfiles \
-	~/.local/share/tmux/plugins/tmux-resurrect \
-	~/.local/share/tmux/plugins/tmux-continuum
+	setup-plugins
 
-teardown:
-	rm -rf ~/.local/share/tmux/plugins/tmux-continuum
-	rm -rf ~/.local/share/tmux/plugins/tmux-resurrect
+teardown: teardown-plugins
 	rm -rf ~/.myfiles
 
+setup-plugins:
+	tools/checkout-flake-input tmux-resurrect ~/.local/share/tmux/plugins/tmux-resurrect
+	tools/checkout-flake-input tmux-continuum ~/.local/share/tmux/plugins/tmux-continuum
+	tools/checkout-flake-input zsh-autosuggestions ~/.local/share/zsh/plugins/zsh-autosuggestions
+	tools/checkout-flake-input zsh-syntax-highlighting ~/.local/share/zsh/plugins/zsh-syntax-highlighting
+
+teardown-plugins:
+	rm -rf ~/.local/share/zsh/plugins/zsh-syntax-highlighting
+	rm -rf ~/.local/share/zsh/plugins/zsh-autosuggestions
+	rm -rf ~/.local/share/tmux/plugins/tmux-continuum
+	rm -rf ~/.local/share/tmux/plugins/tmux-resurrect
+
 install: setup \
-	~/.zsh \
-	~/.zsh/antigen.zsh \
 	~/.zshrc \
 	~/.config/tmux \
 	~/.config/ghostty/themes \
@@ -76,7 +83,7 @@ uninstall: uninstall-os uninstall-myfiles
 	rm -rf ~/.config/tmux
 	rm -rf ~/.zshrc
 	rm -rf ~/.zsh/antigen.zsh
-	rm -rf ~/.zsh
+	rmdir ~/.zsh 2>/dev/null || true
 
 install-myfiles:
 	$(MAKE) -C ~/.myfiles install
@@ -101,7 +108,7 @@ LINKS := \
 	~/.local/bin/gh-as ~/.local/bin/gh-apps ~/.local/bin/gh-webhooks \
 	$(GH_EXTENSIONS)/gh-actions-lock
 
-check: check-myfiles check-os check-gh-extension
+check: check-myfiles check-os check-gh-extension check-plugins
 	@for link in $(LINKS); do \
 		test -e "$$link" || { echo "BROKEN: $$link"; exit 1; }; \
 	done; \
@@ -109,6 +116,12 @@ check: check-myfiles check-os check-gh-extension
 
 check-myfiles:
 	$(MAKE) -s -C ~/.myfiles check
+
+check-plugins:
+	tools/checkout-flake-input --check tmux-resurrect ~/.local/share/tmux/plugins/tmux-resurrect
+	tools/checkout-flake-input --check tmux-continuum ~/.local/share/tmux/plugins/tmux-continuum
+	tools/checkout-flake-input --check zsh-autosuggestions ~/.local/share/zsh/plugins/zsh-autosuggestions
+	tools/checkout-flake-input --check zsh-syntax-highlighting ~/.local/share/zsh/plugins/zsh-syntax-highlighting
 
 test:
 	cd "$$HOME" && bats "$(CURDIR)/test"
@@ -118,18 +131,6 @@ check-os:
 
 ~/.myfiles:
 	git clone git@github.com:tamakiii/myfiles.git $@
-
-~/.local/share/tmux/plugins/tmux-resurrect:
-	git clone https://github.com/tmux-plugins/tmux-resurrect.git $@
-
-~/.local/share/tmux/plugins/tmux-continuum:
-	git clone https://github.com/tmux-plugins/tmux-continuum.git $@
-
-~/.zsh:
-	mkdir $@
-
-~/.zsh/antigen.zsh:
-	curl -fL https://raw.githubusercontent.com/zsh-users/antigen/master/bin/antigen.zsh > $@
 
 ~/.zshrc: | .zshrc
 	ln -sfnv $(abspath $|) $@

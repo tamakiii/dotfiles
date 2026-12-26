@@ -1,0 +1,49 @@
+#!/bin/sh
+# checkout-flake-input [--check] <input> <directory>
+#
+# Put the commit that flake.lock pins for <input> in <directory>, with git and
+# jq, so that a machine without Nix can use the lock. Uncommitted edits in
+# <directory> are reported and never overwritten. --check changes nothing and
+# fails when <directory> is not that commit, unedited.
+set -eu
+
+fail() { echo "checkout-flake-input: $1" >&2; exit 1; }
+
+check=
+[ "${1:-}" != --check ] || { check=1; shift; }
+[ $# = 2 ] || { echo "usage: checkout-flake-input [--check] <input> <directory>" >&2; exit 2; }
+input=$1
+directory=$2
+lock=$(dirname "$0")/../flake.lock
+
+command -v jq >/dev/null || fail "jq is missing: .config/mise/config.toml pins one, so run 'mise install jq'"
+locked=$(jq -er --arg input "$input" '
+  .nodes[.nodes[.root].inputs[$input] // ""].locked
+  | select(.type == "github") | "\(.owner)/\(.repo) \(.rev)"' "$lock") ||
+  fail "$lock pins no GitHub input named $input"
+url=https://github.com/${locked% *}
+rev=${locked#* }
+
+if [ ! -e "$directory/.git" ]; then
+  [ ! -e "$directory" ] || fail "$directory exists and is not a git checkout"
+  [ -z "$check" ] || fail "$directory is missing; run make setup"
+  mkdir -p "$(dirname "$directory")"
+  new=$(mktemp -d "$directory.XXXXXX")
+  trap 'rm -rf "$new"' EXIT
+  git init -q "$new"
+  git -C "$new" fetch -q --depth 1 "$url" "$rev"
+  git -C "$new" checkout -q --detach "$rev"
+  chmod 755 "$new"
+  mv "$new" "$directory"
+  trap - EXIT
+  exit 0
+fi
+
+head=$(git -C "$directory" rev-parse HEAD)
+[ -z "$(git -C "$directory" status --porcelain --untracked-files=no)" ] ||
+  fail "$directory has edited files, so it is left at $head; flake.lock pins $rev"
+[ "$head" != "$rev" ] || exit 0
+[ -z "$check" ] || fail "$directory is at $head, and flake.lock pins $rev; run make setup"
+git -C "$directory" cat-file -e "$rev^{commit}" 2>/dev/null ||
+  git -C "$directory" fetch -q "$url" "$rev"
+git -C "$directory" checkout -q --detach "$rev"
