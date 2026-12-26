@@ -73,7 +73,7 @@ mise lock --global      # after changing a version in config.toml
 
 ## macOS settings
 
-[`os/mac/defaults.tsv`](os/mac/defaults.tsv) lists the macOS settings this Mac keeps on purpose, one per line: the `defaults` domain, the key, the type and the value. `make -C os/mac check-defaults` prints each one the machine has otherwise and exits 1 if any differs. `make -C os/mac install-defaults` writes them, and `make -C os/mac uninstall-defaults` deletes the keys, which returns each to the macOS default. `make install` does neither. The Dock and Finder read their settings when they start, and the key repeat at login, so a write shows after a logout.
+[`os/mac/defaults.tsv`](os/mac/defaults.tsv) lists the macOS settings the owner keeps on purpose on a Mac, one per line: the `defaults` domain, the key, the type and the value. `make -C os/mac check-defaults` prints each one the machine has otherwise and exits 1 if any differs. `make -C os/mac install-defaults` writes them, and `make -C os/mac uninstall-defaults` deletes the keys, which returns each to the macOS default. `make install` does neither. The Dock and Finder read their settings when they start, and the key repeat at login, so a write shows after a logout.
 
 ## agy-as
 
