@@ -1,6 +1,6 @@
 # mise reads this file only under MISE_ENV=upgrade, which mise-upgrade.yml sets.
-# mise 2026.9.14, which is still in use, does not know [upgrade_prs] and warns
-# about it on every command when it stands in config.toml.
+# mise 2026.9.14, which the setup steps in tamakiii/home install, does not know
+# [upgrade_prs] and warns about it on every command when it is in config.toml.
 
 [settings]
 experimental = true
