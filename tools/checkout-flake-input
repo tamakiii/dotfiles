@@ -1,0 +1,53 @@
+#!/bin/sh
+# checkout-flake-input [--check] <input> <directory>
+#
+# Put the commit that flake.lock pins for <input> in <directory>, with git
+# alone, so that a machine without Nix can use the lock. A checkout with local
+# changes is left as it is. --check changes nothing and fails when <directory>
+# is not at that commit.
+set -eu
+
+fail() { echo "checkout-flake-input: $1" >&2; exit 1; }
+
+check=
+[ "${1:-}" != --check ] || { check=1; shift; }
+[ $# = 2 ] || { echo "usage: checkout-flake-input [--check] <input> <directory>" >&2; exit 2; }
+input=$1
+directory=$2
+lock=$(dirname "$0")/../flake.lock
+
+command -v jq >/dev/null || fail "jq is missing: .config/mise/config.toml pins one, so run 'mise install jq'"
+locked=$(jq -er --arg input "$input" '
+  .nodes[.nodes[.root].inputs[$input] // ""].locked
+  | select(.type == "github") | "\(.owner)/\(.repo) \(.rev)"' "$lock") ||
+  fail "$lock pins no GitHub input named $input"
+url=https://github.com/${locked% *}
+rev=${locked#* }
+
+if [ -n "$check" ]; then
+  [ -e "$directory/.git" ] || fail "$directory is missing; run make setup"
+  head=$(git -C "$directory" rev-parse HEAD)
+  [ "$head" = "$rev" ] || fail "$directory is at $head, and flake.lock pins $rev; run make setup"
+  exit 0
+fi
+
+if [ ! -e "$directory/.git" ]; then
+  [ ! -e "$directory" ] || fail "$directory exists and is not a git checkout"
+  mkdir -p "$(dirname "$directory")"
+  new=$(mktemp -d "$directory.XXXXXX")
+  trap 'rm -rf "$new"' EXIT
+  git init -q "$new"
+  git -C "$new" fetch -q --depth 1 "$url" "$rev"
+  git -C "$new" checkout -q --detach "$rev"
+  chmod 755 "$new"
+  mv "$new" "$directory"
+  trap - EXIT
+elif [ "$(git -C "$directory" rev-parse HEAD)" != "$rev" ]; then
+  [ -z "$(git -C "$directory" status --porcelain)" ] ||
+    fail "$directory has local changes, so it stays at $(git -C "$directory" rev-parse HEAD)"
+  git -C "$directory" cat-file -e "$rev^{commit}" 2>/dev/null ||
+    git -C "$directory" fetch -q "$url" "$rev"
+  git -C "$directory" checkout -q --detach "$rev"
+fi
+# make compares the directory's time with flake.lock's.
+touch "$directory"

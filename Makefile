@@ -1,7 +1,7 @@
 .PHONY: help setup teardown
 .PHONY: install install-myfiles install-os 
 .PHONY: uninstall uninstall-os uninstall-myfiles
-.PHONY: check check-myfiles check-os check-gh-extension
+.PHONY: check check-myfiles check-os check-gh-extension check-plugins
 .PHONY: test
 
 UNAME := $(shell uname -s)
@@ -21,16 +21,18 @@ help:
 setup: \
 	~/.myfiles \
 	~/.local/share/tmux/plugins/tmux-resurrect \
-	~/.local/share/tmux/plugins/tmux-continuum
+	~/.local/share/tmux/plugins/tmux-continuum \
+	~/.local/share/zsh/plugins/zsh-autosuggestions \
+	~/.local/share/zsh/plugins/zsh-syntax-highlighting
 
 teardown:
+	rm -rf ~/.local/share/zsh/plugins/zsh-syntax-highlighting
+	rm -rf ~/.local/share/zsh/plugins/zsh-autosuggestions
 	rm -rf ~/.local/share/tmux/plugins/tmux-continuum
 	rm -rf ~/.local/share/tmux/plugins/tmux-resurrect
 	rm -rf ~/.myfiles
 
 install: setup \
-	~/.zsh \
-	~/.zsh/antigen.zsh \
 	~/.zshrc \
 	~/.config/tmux \
 	~/.config/ghostty/themes \
@@ -101,7 +103,7 @@ LINKS := \
 	~/.local/bin/gh-as ~/.local/bin/gh-apps ~/.local/bin/gh-webhooks \
 	$(GH_EXTENSIONS)/gh-actions-lock
 
-check: check-myfiles check-os check-gh-extension
+check: check-myfiles check-os check-gh-extension check-plugins
 	@for link in $(LINKS); do \
 		test -e "$$link" || { echo "BROKEN: $$link"; exit 1; }; \
 	done; \
@@ -109,6 +111,12 @@ check: check-myfiles check-os check-gh-extension
 
 check-myfiles:
 	$(MAKE) -s -C ~/.myfiles check
+
+check-plugins:
+	tools/checkout-flake-input --check tmux-resurrect ~/.local/share/tmux/plugins/tmux-resurrect
+	tools/checkout-flake-input --check tmux-continuum ~/.local/share/tmux/plugins/tmux-continuum
+	tools/checkout-flake-input --check zsh-autosuggestions ~/.local/share/zsh/plugins/zsh-autosuggestions
+	tools/checkout-flake-input --check zsh-syntax-highlighting ~/.local/share/zsh/plugins/zsh-syntax-highlighting
 
 test:
 	cd "$$HOME" && bats "$(CURDIR)/test"
@@ -119,17 +127,17 @@ check-os:
 ~/.myfiles:
 	git clone git@github.com:tamakiii/myfiles.git $@
 
-~/.local/share/tmux/plugins/tmux-resurrect:
-	git clone https://github.com/tmux-plugins/tmux-resurrect.git $@
+~/.local/share/tmux/plugins/tmux-resurrect: flake.lock
+	tools/checkout-flake-input tmux-resurrect $@
 
-~/.local/share/tmux/plugins/tmux-continuum:
-	git clone https://github.com/tmux-plugins/tmux-continuum.git $@
+~/.local/share/tmux/plugins/tmux-continuum: flake.lock
+	tools/checkout-flake-input tmux-continuum $@
 
-~/.zsh:
-	mkdir $@
+~/.local/share/zsh/plugins/zsh-autosuggestions: flake.lock
+	tools/checkout-flake-input zsh-autosuggestions $@
 
-~/.zsh/antigen.zsh:
-	curl -fL https://raw.githubusercontent.com/zsh-users/antigen/master/bin/antigen.zsh > $@
+~/.local/share/zsh/plugins/zsh-syntax-highlighting: flake.lock
+	tools/checkout-flake-input zsh-syntax-highlighting $@
 
 ~/.zshrc: | .zshrc
 	ln -sfnv $(abspath $|) $@
