@@ -71,6 +71,10 @@ mise lock --global      # after changing a version in config.toml
 
 `.zprofile` puts `~/.local/share/mise/shims` on `PATH` right after `~/.local/bin`, so the `gh` wrapper there stays ahead of the real `gh`. Where mise is not installed that directory does not exist and nothing changes.
 
+## macOS settings
+
+[`os/mac/defaults.tsv`](os/mac/defaults.tsv) lists the macOS settings this Mac keeps on purpose, one per line: the `defaults` domain, the key, the type and the value. `make -C os/mac check-defaults` prints each one the machine has otherwise and exits 1 if any differs. `make -C os/mac install-defaults` writes them, and `make -C os/mac uninstall-defaults` deletes the keys, which returns each to the macOS default. `make install` does neither. The Dock and Finder read their settings when they start, and the key repeat at login, so a write shows after a logout.
+
 ## agy-as
 
 `agy-as <identity> [agy args...]` runs the Antigravity CLI, `agy`, signed in as one of several Google accounts. It is for macOS only, and `make install` links it to `~/.local/bin/agy-as` there.

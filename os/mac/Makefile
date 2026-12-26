@@ -1,4 +1,5 @@
 .PHONY: help install uninstall check
+.PHONY: install-defaults uninstall-defaults check-defaults
 
 help:
 	@cat $(firstword $(MAKEFILE_LIST))
@@ -30,6 +31,15 @@ check:
 		fi; \
 	done; \
 	exit $$err
+
+install-defaults:
+	./user-defaults apply defaults.tsv
+
+uninstall-defaults:
+	./user-defaults delete defaults.tsv
+
+check-defaults:
+	./user-defaults check defaults.tsv
 
 ~/.zshenv: | .zshenv
 	ln -sfnv $(abspath $|) $@
