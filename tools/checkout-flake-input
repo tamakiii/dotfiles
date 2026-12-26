@@ -2,7 +2,7 @@
 # checkout-flake-input [--check] <input> <directory>
 #
 # Put the commit that flake.lock pins for <input> in <directory>, with git and
-# jq, so that a machine without Nix can use the lock. Files edited in
+# jq, so that a machine without Nix can use the lock. Uncommitted edits in
 # <directory> are reported and never overwritten. --check changes nothing and
 # fails when <directory> is not that commit, unedited.
 set -eu
