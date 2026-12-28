@@ -79,7 +79,7 @@ mise lock --global      # after changing a version in config.toml
 
 [`tools/checkout-flake-input`](tools/checkout-flake-input) reads the lock with `jq` and fetches the commit with `git`, so a machine needs those two and not Nix. Nix is needed only to change the lock by hand.
 
-Dependabot opens a pull request for each plugin whose branch has moved, once the commit is seven days old. The lock line alone does not show what changed: read the upstream comparison, `https://github.com/<owner>/<repo>/compare/<old>...<new>`, before merging. A machine gets the commit at its next `make setup` or `make install`, and `make check` fails while a plugin is not at the pinned commit. Uncommitted edits to a plugin are reported and never overwritten.
+Dependabot opens a pull request for each plugin whose branch has moved, once the commit is seven days old. Its text lists the upstream commits and links the comparison; read them before merging. A machine gets the commit at its next `make setup` or `make install`, and `make check` fails while a plugin is not at the pinned commit. `make setup`, and so `make install`, stops at a plugin with uncommitted edits and leaves it as it is.
 
 To add a plugin, add its input to `flake.nix`, run `nix flake lock`, add it to `setup-plugins`, `teardown-plugins` and `check-plugins` in the `Makefile`, and load it in `.zshrc` or `tmux.conf`.
 
