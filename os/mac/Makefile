@@ -1,4 +1,5 @@
 .PHONY: help install uninstall check
+.PHONY: install-defaults uninstall-defaults check-defaults
 
 help:
 	@cat $(firstword $(MAKEFILE_LIST))
@@ -31,20 +32,35 @@ check:
 	done; \
 	exit $$err
 
+install-defaults:
+	./user-defaults apply defaults.tsv
+
+uninstall-defaults:
+	./user-defaults delete defaults.tsv
+
+check-defaults:
+	./user-defaults check defaults.tsv
+
 ~/.zshenv: | .zshenv
 	ln -sfnv $(abspath $|) $@
 
 ~/.zprofile: | .zprofile
 	ln -sfnv $(abspath $|) $@
 
-~/.config/ghostty/config: | .config/ghostty/config
-	ln -sfnv $(abspath $|) $@
+~/.config/ghostty:
+	mkdir -p $@
 
-~/.local/bin/github-mcp-headers: | bin/github-mcp-headers
-	ln -sfnv $(abspath $|) $@
+~/.config/ghostty/config: | ~/.config/ghostty .config/ghostty/config
+	ln -sfnv $(abspath $(lastword $|)) $@
 
-~/.local/bin/gw: | bin/gw
-	ln -sfnv $(abspath $|) $@
+~/.local/bin:
+	mkdir -p $@
 
-~/.local/bin/agy-as: | bin/agy-as
-	ln -sfnv $(abspath $|) $@
+~/.local/bin/github-mcp-headers: | ~/.local/bin bin/github-mcp-headers
+	ln -sfnv $(abspath $(lastword $|)) $@
+
+~/.local/bin/gw: | ~/.local/bin bin/gw
+	ln -sfnv $(abspath $(lastword $|)) $@
+
+~/.local/bin/agy-as: | ~/.local/bin bin/agy-as
+	ln -sfnv $(abspath $(lastword $|)) $@

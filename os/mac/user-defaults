@@ -1,0 +1,45 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 2 ]; then
+	echo "usage: user-defaults apply|check|delete <file>" >&2
+	exit 2
+fi
+mode=$1
+file=$2
+case $mode in
+apply | check | delete) ;;
+*)
+	echo "user-defaults: unknown mode $mode" >&2
+	exit 2
+	;;
+esac
+
+status=0
+tab=$(printf '\t')
+while IFS=$tab read -r domain key type value; do
+	[ -n "$domain" ] || continue
+	case $mode in
+	apply)
+		defaults write "$domain" "$key" "-$type" "$value"
+		;;
+	delete)
+		defaults delete "$domain" "$key" 2>/dev/null || true
+		;;
+	check)
+		want=$value
+		case $type:$value in
+		bool:true) want=1 ;;
+		bool:false) want=0 ;;
+		esac
+		if ! have=$(defaults read "$domain" "$key" 2>/dev/null); then
+			echo "$domain $key: not set, want $want"
+			status=1
+		elif ! awk -v have="$have" -v want="$want" -v type="$type" 'BEGIN { exit !(type == "string" ? have == want : have + 0 == want + 0) }'; then
+			echo "$domain $key: $have, want $want"
+			status=1
+		fi
+		;;
+	esac
+done <"$file"
+exit "$status"
