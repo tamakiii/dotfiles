@@ -1,8 +1,7 @@
-[[ -f ~/.zsh/antigen.zsh ]] && source ~/.zsh/antigen.zsh
-
-antigen bundle zsh-users/zsh-autosuggestions
-antigen bundle zsh-users/zsh-syntax-highlighting
-antigen apply
+for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+  [[ -r ~/.local/share/zsh/plugins/$plugin/$plugin.zsh ]] && source ~/.local/share/zsh/plugins/$plugin/$plugin.zsh
+done
+unset plugin
 
 umask 002
 bindkey -v
