@@ -1,0 +1,20 @@
+[settings]
+experimental = true
+
+[upgrade_prs]
+minimum_release_age = "7d"
+commit_message = "mise: {{ summary }}"
+
+[upgrade_prs.groups.tools]
+tools = ["*"]
+exclude_tools = ["node"]
+pin = true
+
+[upgrade_prs.groups.node]
+tools = ["node"]
+pin = true
+
+[upgrade_prs.groups.gh-actions-lock]
+dir = "gh/extensions/gh-actions-lock"
+tools = ["*"]
+pin = true
